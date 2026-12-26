@@ -54,5 +54,9 @@ let package = Package(
             name: "CoreNetworkIsolationTests",
             dependencies: ["CoreNetwork"]
         ),
+        .testTarget(
+            name: "CoreOTPTests",
+            dependencies: ["CoreOTP"]
+        ),
     ]
 )

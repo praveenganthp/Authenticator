@@ -12,8 +12,8 @@ android {
         applicationId = "com.secureauth.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.2.0-phase2"
+        versionCode = 2
+        versionName = "0.3.0-phase3"
     }
 
     buildTypes {
@@ -57,6 +57,12 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
+    // Strictly offline QR decoding (ADR-007): CameraX + pure-Java ZXing Core (zero cloud/Play Services).
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)

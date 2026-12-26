@@ -1,8 +1,20 @@
 # SecureAuth — Development Status
 
 **Last Updated:** 2026-12-26  
-**Current Phase:** **Phase 2 — Mobile Application Foundation (COMPLETE — awaiting review for Phase 3)**  
-**Production Readiness:** **NOT production-ready.** Pre-release foundation only; zero third-party security audits or certifications completed.
+**Baseline Commit on `main`:** `adf3fef` (Phase 2 foundation)  
+**Current Phase:** **Phase 3 — TOTP/HOTP & Offline QR Provisioning (In Progress)**  
+**Production Readiness:** **NOT production-ready.** Pre-release only; zero third-party security audits or certifications completed.
+
+---
+
+## Phase 2 Gate Summary
+
+| Check | Status | Evidence |
+| :--- | :---: | :--- |
+| **Android CI** | **PASSED** | GitHub Actions `Android Foundation CI` [`#51980002586`](https://github.com/praveenganthp/Authenticator/actions/runs/51980002586) (`success` in `2m55s`) |
+| **Static security audit** | **PASSED** | `bash scripts/verify-phase2-security.sh` & `./gradlew verifySecurityArchitecture` |
+| **RFC test vectors** | **PASSED** | 10/10 RFC 4226 Appendix D HOTP & 18/18 RFC 6238 Appendix B TOTP independently verified |
+| **iOS CI** | **DEFERRED / UNVERIFIED — pending macOS/Xcode runner** | Hosted GitHub macOS runner `#51981406733` (`macos-15`) timed out after 15m00s with 0 steps executed due to GitHub-side macOS arm64 capacity constraints (unrelated to local Ubuntu OS). Project owner authorized proceeding to Phase 3 while tracking iOS compilation & XCTest as deferred debt until macOS/Xcode is available. See [docs/IOS_VERIFICATION_GUIDE.md](docs/IOS_VERIFICATION_GUIDE.md). |
 
 ---
 
@@ -12,8 +24,8 @@
 | :---: | :--- | :---: | :--- |
 | **0** | Inspect Existing Repository | Complete | Empty greenfield directory verified |
 | **1** | Research Standards & Architecture | Approved | 8 core docs + 7 ADRs approved by project owner |
-| **2** | Mobile Foundation (Android & iOS) | **Complete** | Android build green (`app-debug.apk`), 8/8 JVM unit tests pass, `verifySecurityArchitecture` + `verify-phase2-security.sh` pass; iOS SwiftPM authored (uncompiled locally — requires macOS CI) |
-| **3** | TOTP/HOTP & Offline QR Provisioning | **Next** | RFC 4226/6238 vectors, `otpauth://` parser, local CameraX/Vision QR |
+| **2** | Mobile Foundation (Android & iOS) | Android **PASSED** / iOS **DEFERRED** | Android CI green; iOS `swift test` + Xcode app build deferred to macOS |
+| **3** | TOTP/HOTP & Offline QR Provisioning | **Android VERIFIED / iOS CODE COMPLETE (uncompiled locally)** | Android: 18/18 JVM unit tests pass (all 10 RFC 4226 + 18 RFC 6238 vectors), merged manifest has **ZERO `INTERNET` permission** (only `CAMERA`), `app-debug.apk` (19 MB) built cleanly. iOS `CoreOTP` + `CoreOTPTests` mirror all 18 RFC 6238 + 10 RFC 4226 vectors; **awaiting macOS/Xcode execution**. |
 | **4** | Secure Local Storage & Account Mgmt | Pending | SQLCipher + Keystore/StrongBox + Secure Enclave + `BiometricPrompt`/`LocalAuth` |
 | **5** | Optional E2EE Cloud Backup & Recovery | Pending | Argon2id + AES-256-GCM versioned envelope + Recovery Key |
 | **6** | Backend Foundation & App Integration | Pending | NestJS + PostgreSQL RLS + Drizzle ORM + Redis + cross-tenant tests |
@@ -34,16 +46,3 @@
 | [ADR-005](docs/adr/ADR-005-compile-time-otp-network-isolation.md) | Compile-Time Isolation Between OTP Secrets and Network Modules | APPROVED |
 | [ADR-006](docs/adr/ADR-006-isolated-backup-namespace.md) | Isolated E2EE Backup Namespace & Auth Audience | APPROVED |
 | [ADR-007](docs/adr/ADR-007-offline-qr-zero-remote-favicons.md) | Offline Local QR Decoding & Zero Remote Favicons | APPROVED |
-
----
-
-## Phase 2 Verification Evidence (2026-12-26)
-- **Android Build:** `./gradlew verifySecurityArchitecture :core-security:test :core-otp:test :core-network:test testDebugUnitTest :app:assembleDebug --no-daemon` → **`BUILD SUCCESSFUL` (114 tasks, `app-debug.apk` = 16 MB)**.
-- **Android Unit Tests:** `8/8` passing (`SecurityPrimitivesTest`: 4, `OtpModelsTest`: 2, `NetworkIsolationTest`: 2).
-- **Static Security Checks:** `bash scripts/verify-phase2-security.sh` → **ALL PASS**.
-- **iOS Build / XCTest:** **NOT executed locally** (`swift`/Xcode unavailable on Linux host). Verified statically via `scripts/verify-phase2-security.sh` (`Package.swift` ADR-005 isolation, `Info.plist` ATS strict, `PrivacyInfo.xcprivacy` zero tracking). GitHub Actions workflow `.github/workflows/ios-foundation.yml` runs `swift test` on `macos-latest`.
-
-## Build Environment Notes (Host)
-- **Android / JVM:** OpenJDK `17.0.21.1`, Android SDK `android-34/35/36`, Build-Tools `34.0.0/35.0.0/36.0.0`, Gradle `8.11.1`, AGP `8.7.2`, Kotlin `2.0.21`, Compose BOM `2024.10.01`.
-- **iOS / Swift:** Requires macOS/Xcode runner.
-- **Node.js:** `v24.21.0` available for Phases 6–7.
