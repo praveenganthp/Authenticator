@@ -27,8 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,7 +70,7 @@ import java.util.concurrent.Executors
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QrScannerScreen(
-    store: SessionOtpStore,
+    store: VaultController,
     onSaved: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -329,7 +330,7 @@ fun QrScannerScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ManualEntryScreen(
-    store: SessionOtpStore,
+    store: VaultController,
     onSaved: () -> Unit,
 ) {
     var issuer by remember { mutableStateOf("") }
@@ -338,7 +339,7 @@ fun ManualEntryScreen(
     var showSecret by remember { mutableStateOf(false) }
     var type by remember { mutableStateOf(OtpType.TOTP) }
     var algorithm by remember { mutableStateOf(OtpAlgorithm.SHA1) }
-    var digits by remember { mutableStateOf(6) }
+    var digits by remember { mutableIntStateOf(6) }
     var periodInput by remember { mutableStateOf(OtpDefaults.DEFAULT_TOTP_PERIOD_SECONDS.toString()) }
     var counterInput by remember { mutableStateOf("0") }
     var category by remember { mutableStateOf(AccountCategory.PERSONAL) }
@@ -377,7 +378,7 @@ fun ManualEntryScreen(
                     trailingIcon = {
                         IconButton(onClick = { showSecret = !showSecret }) {
                             Icon(
-                                imageVector = if (showSecret) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                imageVector = if (showSecret) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                 contentDescription = if (showSecret) "Hide secret" else "Show secret",
                             )
                         }

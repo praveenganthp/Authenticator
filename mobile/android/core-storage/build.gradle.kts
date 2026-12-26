@@ -23,7 +23,9 @@ android {
 dependencies {
     api(project(":core-security"))
     api(project(":core-otp"))
-    implementation(project(":core-crypto"))
+    api(project(":core-crypto"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.sqlcipher.android)
+    implementation(libs.androidx.sqlite)
     testImplementation(libs.junit)
 }

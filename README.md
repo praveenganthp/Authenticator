@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/secureauth-logo.png" alt="SecureAuth Logo" width="640" />
+</p>
+
 # SecureAuth — Universal Authenticator Platform
 
 An independent, privacy-first, standards-based universal authenticator platform designed for individuals, developers, businesses, enterprises, financial institutions, educational institutions, and government organizations.

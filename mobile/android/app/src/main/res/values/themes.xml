@@ -1,3 +1,13 @@
 <resources>
-    <style name="Theme.SecureAuth" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.SecureAuth" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#05070D</item>
+        <item name="android:statusBarColor">#05070D</item>
+        <item name="android:navigationBarColor">#05070D</item>
+    </style>
+
+    <style name="Theme.SecureAuth.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#05070D</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_shield_fg</item>
+        <item name="postSplashScreenTheme">@style/Theme.SecureAuth</item>
+    </style>
 </resources>

@@ -12,11 +12,22 @@ android {
         applicationId = "com.secureauth.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.3.0-phase3"
+        versionCode = 8
+        versionName = "0.6.0"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -57,6 +68,9 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment.ktx)
+    implementation(libs.androidx.core.splashscreen)
     // Strictly offline QR decoding (ADR-007): CameraX + pure-Java ZXing Core (zero cloud/Play Services).
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)

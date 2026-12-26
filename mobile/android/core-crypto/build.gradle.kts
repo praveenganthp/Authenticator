@@ -23,5 +23,7 @@ android {
 dependencies {
     api(project(":core-security"))
     implementation(libs.androidx.core.ktx)
+    // Audited standard Argon2id (RFC 9106) per ADR-003 (zero custom KDF implementations).
+    implementation(libs.bouncycastle.prov)
     testImplementation(libs.junit)
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Matching monochrome shield + time-ring + keyhole mark for Android 13+ themed icons -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,23 L77,31.5 V52.5 C77,68.2 66.8,79.9 54,84.8 C41.2,79.9 31,68.2 31,52.5 V31.5 Z M54,39 A13,13 0 0,0 44.8,61.2 L47.7,58.3 A9,9 0 1,1 60.3,58.3 L63.2,61.2 A13,13 0 0,0 54,39 Z M54,48 A4.8,4.8 0 0,0 51.5,56.9 L49.6,65.5 H58.4 L56.5,56.9 A4.8,4.8 0 0,0 54,48 Z" />
+</vector>
