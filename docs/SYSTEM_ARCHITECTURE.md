@@ -179,7 +179,7 @@ We deliberately adopt a **Modular Monolith** in NestJS + TypeScript rather than 
 ### 5.1 Core Technology Stack
 - **Runtime:** Node.js LTS + TypeScript (`strict: true`).
 - **Framework:** NestJS with Fastify adapter (high throughput, JSON schema validation).
-- **ORM & DB:** Prisma or Drizzle ORM (parameterized queries exclusively; raw SQL restricted to reviewed RLS helpers & migrations) over **PostgreSQL 16+** with **Row-Level Security (RLS)** enabled on all tenant-scoped tables.
+- **ORM & DB:** **Drizzle ORM** (parameterized SQL exclusively, transparent SQL migrations & RLS session helpers) over **PostgreSQL 16+** with **Row-Level Security (RLS)** enabled on all tenant-scoped tables.
 - **Ephemeral State:** **Redis 7+** (TLS-enabled, ACL-isolated) for distributed rate limiting, short-lived challenge lockouts, and replay nonce tracking.
 - **Blob Storage (Optional E2EE Backup):** S3-compatible object storage (SSE-KMS enabled at rest as defense-in-depth over client-side E2EE ciphertext).
 - **API Spec:** OpenAPI 3.1 generated from DTOs/schemas, versioned under `/api/v1/...`.
@@ -269,12 +269,12 @@ sequenceDiagram
 
 ## 8. Key Architecture Decision Records (ADRs Summary)
 
-| ADR | Decision | Rationale |
-| :--- | :--- | :--- |
-| **ADR-001** | Native Android (Kotlin/Compose) & iOS (Swift/SwiftUI) instead of Flutter/React Native | Direct first-class access to StrongBox, Secure Enclave, `BiometricPrompt`, `CredentialProviderService`, `ASCredentialProviderExtension`, zero JS/bridge exposure of secret bytes, smallest binary/supply-chain footprint |
-| **ADR-002** | NestJS Modular Monolith + PostgreSQL RLS + Redis | Strong ACID guarantees for single-use challenge consumption, strict tenant isolation enforced at DB layer, fast iteration before any microservice split |
-| **ADR-003** | Zero OTP secret access in mobile network module | Enforces Rule #2 at compile time via Gradle/SPM module dependency boundaries |
-| **ADR-004** | ECDSA P-256 (`ES256`) for Push Auth device signing | Supported natively in hardware by both Android StrongBox/TEE and Apple Secure Enclave (unlike Ed25519 which lacks universal Secure Enclave/StrongBox hardware signing support) |
-| **ADR-005** | Separate E2EE Backup namespace & auth audience from Push Auth tenants | Prevents enterprise administrators from ever accessing or interfering with personal encrypted backups |
-| **ADR-006** | Local-only QR decoding (bundled model, zero cloud vision) | Eliminates any risk of QR secret images leaking to remote barcode APIs |
-| **ADR-007** | Initial monogram icons / bundled static SVGs instead of remote favicon fetching | Prevents metadata leakage (IP + list of services a user has MFA on) to third-party servers or CDNs |
+| ADR | Decision | Status | Rationale |
+| :--- | :--- | :---: | :--- |
+| [**ADR-001**](adr/ADR-001-native-mobile-architecture.md) | Native Android (Kotlin/Compose) & iOS (Swift/SwiftUI); no Flutter/RN | APPROVED | Direct StrongBox/Secure Enclave/`BiometricPrompt`/`LocalAuthentication` & passkey provider API access, zero bridge exposure |
+| [**ADR-002**](adr/ADR-002-backend-modular-monolith-drizzle-rls.md) | NestJS Modular Monolith + PostgreSQL RLS + **Drizzle ORM** + Redis | APPROVED | ACID single-use challenges, engine-layer DB tenant isolation (`FORCE ROW LEVEL SECURITY`), transparent SQL migrations |
+| [**ADR-003**](adr/ADR-003-e2ee-backup-argon2id-versioned-envelope.md) | Argon2id default KDF + versioned AES-256-GCM envelope + Recovery Key (extensible for PBKDF2-HMAC-SHA256) | APPROVED | Memory-hard brute-force resistance, fresh snapshot key/salt, strict key separation, future FIPS-module extensibility without false claims |
+| [**ADR-004**](adr/ADR-004-push-signing-ecdsa-p256-es256.md) | ECDSA P-256 (`ES256`) w/ DER ↔ IEEE P1363 conversion & full context binding | APPROVED | Universal hardware signing in StrongBox & Secure Enclave; strict challenge/user/device/app binding |
+| [**ADR-005**](adr/ADR-005-compile-time-otp-network-isolation.md) | Compile-time isolation between OTP secrets and network modules | APPROVED | Structurally enforces Rule #2 via Gradle/SPM dependency graph checks |
+| [**ADR-006**](adr/ADR-006-isolated-backup-namespace.md) | Separate E2EE Backup schema (`backup_vault`) & auth audience | APPROVED | Prevents enterprise tenant admins from ever accessing personal backups |
+| [**ADR-007**](adr/ADR-007-offline-qr-zero-remote-favicons.md) | Offline bundled QR decoding & zero remote favicons | APPROVED | Prevents secret QR image leakage & service-metadata tracking |

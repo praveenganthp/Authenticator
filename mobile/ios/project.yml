@@ -1,0 +1,45 @@
+name: SecureAuth
+options:
+  bundleIdPrefix: com.secureauth
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  SecureAuthIOS:
+    path: .
+targets:
+  SecureAuthApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: SecureAuthApp
+        excludes:
+          - Info.plist
+    info:
+      path: SecureAuthApp/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.secureauth.app
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "5.10"
+        CODE_SIGNING_ALLOWED: NO
+    dependencies:
+      - package: SecureAuthIOS
+        product: CoreSecurity
+      - package: SecureAuthIOS
+        product: CoreOTP
+      - package: SecureAuthIOS
+        product: CoreCrypto
+      - package: SecureAuthIOS
+        product: CoreStorage
+      - package: SecureAuthIOS
+        product: CoreNetwork
+      - package: SecureAuthIOS
+        product: CoreDesignSystem
+schemes:
+  SecureAuthApp:
+    build:
+      targets:
+        SecureAuthApp: all

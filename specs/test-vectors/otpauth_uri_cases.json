@@ -1,0 +1,42 @@
+{
+  "spec": "SecureAuth otpauth:// URI Parsing & Security Edge Cases",
+  "valid": [
+    {
+      "name": "standard_totp_sha1_6",
+      "uri": "otpauth://totp/Example:user@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Example&period=30&digits=6&algorithm=SHA1",
+      "expected": { "type": "TOTP", "issuer": "Example", "label": "user@example.com", "algorithm": "SHA1", "digits": 6, "period": 30 }
+    },
+    {
+      "name": "normalized_base32_lowercase_spaces_no_padding",
+      "uri": "otpauth://totp/GitHub:dev@example.org?secret=gezd%20gnbv%20gy3t%20qojq&issuer=GitHub",
+      "expected": { "type": "TOTP", "issuer": "GitHub", "label": "dev@example.org", "algorithm": "SHA1", "digits": 6, "period": 30 }
+    },
+    {
+      "name": "totp_sha512_8digits_60s",
+      "uri": "otpauth://totp/Acme%20Bank:alice%3Aops?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Acme%20Bank&algorithm=SHA512&digits=8&period=60",
+      "expected": { "type": "TOTP", "issuer": "Acme Bank", "label": "alice:ops", "algorithm": "SHA512", "digits": 8, "period": 60 }
+    },
+    {
+      "name": "hotp_with_counter",
+      "uri": "otpauth://hotp/Corp:token-01?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Corp&counter=42",
+      "expected": { "type": "HOTP", "issuer": "Corp", "label": "token-01", "algorithm": "SHA1", "digits": 6, "counter": 42 }
+    },
+    {
+      "name": "unknown_image_param_ignored",
+      "uri": "otpauth://totp/Service:user?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Service&image=https://evil.example/track.png",
+      "expected": { "type": "TOTP", "issuer": "Service", "label": "user", "algorithm": "SHA1", "digits": 6, "period": 30, "must_not_fetch_image": true }
+    }
+  ],
+  "invalid": [
+    { "name": "wrong_scheme", "uri": "https://example.com?secret=ABCDEFGH", "expected_error": "UNSUPPORTED_SCHEME" },
+    { "name": "steam_proprietary", "uri": "steam://totp/user?secret=GEZDGNBVGY3TQOJQ", "expected_error": "UNSUPPORTED_SCHEME" },
+    { "name": "unsupported_type", "uri": "otpauth://motp/user?secret=GEZDGNBVGY3TQOJQ", "expected_error": "UNSUPPORTED_TYPE" },
+    { "name": "missing_secret", "uri": "otpauth://totp/Example:user?issuer=Example", "expected_error": "MISSING_SECRET" },
+    { "name": "invalid_base32_chars", "uri": "otpauth://totp/Example:user?secret=INVALID!0189", "expected_error": "INVALID_BASE32" },
+    { "name": "secret_too_short", "uri": "otpauth://totp/Example:user?secret=GEZDGNBV", "expected_error": "SECRET_TOO_SHORT" },
+    { "name": "unsupported_algorithm_md5", "uri": "otpauth://totp/Example:user?secret=GEZDGNBVGY3TQOJQ&algorithm=MD5", "expected_error": "UNSUPPORTED_ALGORITHM" },
+    { "name": "unsupported_digits_7", "uri": "otpauth://totp/Example:user?secret=GEZDGNBVGY3TQOJQ&digits=7", "expected_error": "UNSUPPORTED_DIGITS" },
+    { "name": "period_out_of_bounds", "uri": "otpauth://totp/Example:user?secret=GEZDGNBVGY3TQOJQ&period=5", "expected_error": "INVALID_PERIOD" },
+    { "name": "negative_hotp_counter", "uri": "otpauth://hotp/Example:user?secret=GEZDGNBVGY3TQOJQ&counter=-1", "expected_error": "INVALID_COUNTER" }
+  ]
+}

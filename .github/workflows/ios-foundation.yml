@@ -1,0 +1,39 @@
+name: iOS Foundation CI
+
+on:
+  push:
+    paths:
+      - "mobile/ios/**"
+      - "specs/**"
+      - "scripts/**"
+      - ".github/workflows/ios-foundation.yml"
+  pull_request:
+    paths:
+      - "mobile/ios/**"
+      - "specs/**"
+      - "scripts/**"
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile/ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Static Phase 2 Security Checks
+        run: bash ../../scripts/verify-phase2-security.sh
+      - name: Build & Test SwiftPM Modules
+        run: swift test
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode Project & Build Real iOS App Target
+        run: |
+          xcodegen generate --spec project.yml
+          xcodebuild \
+            -project SecureAuth.xcodeproj \
+            -scheme SecureAuthApp \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build

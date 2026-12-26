@@ -27,9 +27,20 @@ otpauth://<type>/<label>?<parameters>
 | `issuer` | No | Inferred from label prefix | Recommended strongly. If both label prefix and `issuer` parameter exist and differ, preserve `issuer` param as canonical issuer and display conflict warning during import review. |
 | `algorithm` | No | `SHA1` | Allowlist: `SHA1`, `SHA256`, `SHA512` (case-insensitive; normalize `SHA-1`/`SHA-256`/`SHA-512` aliases safely). Reject unknown algorithms (e.g., `MD5`, `SM3`, `BLAKE3`) with clear error. |
 | `digits` | No | `6` | Allowlist: `6` or `8`. Reject other lengths (e.g., `4`, `7`, `10`) with clear message ("Only standard 6- or 8-digit codes are supported"). |
-| `period` | TOTP only | `30` | Positive integer seconds. Safe range: `15`–`120`. Values outside `15`–`120` rejected; values `!= 30` accepted with a subtle badge warning ("Non-standard interval: Xs"). Ignored safely with info notice if present on HOTP. |
+| `period` | TOTP only | **`30`** | Positive integer seconds. **Default is strictly `30s`; custom periods are applied ONLY when explicitly specified by provisioning data** (`otpauth://` parameter or manual entry). Safe range: `15`–`120`. Values outside `15`–`120` rejected; values `!= 30` accepted with a subtle badge warning ("Non-standard interval: Xs"). Ignored safely with info notice if present on HOTP. |
 | `counter` | HOTP only | `0` | Non-negative 64-bit unsigned integer (`0` to `2^64 - 2`). Reject negative or non-numeric values. |
 | Unknown params | No | Ignored | Ignore safely (e.g. `image`, `encoder`) — **CRITICAL:** NEVER fetch remote `image=` URLs! (Prevents tracking pixels, SSRF, and metadata leakage.) |
+
+### 1.1.1 HOTP Counter Ownership, Increment & Resynchronization
+- **Ownership:** The client (SecureAuth local vault) owns the *next candidate counter* for each HOTP account; the relying party (server) independently tracks its *last accepted counter*. There is zero automatic backend synchronization for third-party HOTP accounts.
+- **Increment Behavior:**
+  - HOTP codes are **never** auto-advanced on timer ticks or screen refreshes.
+  - Generating a new code on explicit user tap atomically persists `counter = counter + 1` in local storage **before** rendering/copying the value, preventing duplicate reuse after crashes or restarts.
+  - Apply a short UI cooldown (e.g., `2s`) after each manual advance to minimize accidental double-taps that cause counter drift.
+- **Resynchronization Considerations:**
+  - Per RFC 4226 §7.2, relying parties maintain a bounded look-ahead window (`s`) to resynchronize after skipped client codes.
+  - If the client falls **behind** the server (e.g., device restored from an older backup), SecureAuth will provide an explicit "Adjust Counter" control inside Account Details (gated by warning + confirmation) allowing manual fast-forward without recreating the account.
+  - Never allow silent counter rewind in normal UX, because reusing prior HOTP values violates single-use semantics and triggers server replay rejection.
 
 ### 1.2 Real-World Interoperability Matrix
 *No hardcoded integration code is needed — listed issuers represent standard `otpauth://` profiles tested via generic parameter handling:*
@@ -75,7 +86,7 @@ CI MUST validate both Android (`core-otp`) and iOS (`CoreOTP`) against identical
 | :--- | :--- | :--- | :--- |
 | **SecureAuth Encrypted Archive (`.sabak`)** | Export & Import | **Primary (Phase 4–5)** | AES-256-GCM + Argon2id (exact same well-reviewed envelope design as `CRYPTOGRAPHY_DESIGN.md`). Zero plaintext on disk. |
 | **FIDO CXP / CXF (Credential Exchange Format)** | Export & Import | **Target Standard (Phase 8)** | Open industry standard using HPKE (RFC 9180) + JWE for app-to-app encrypted transfer of TOTP seeds, passwords, and passkeys via Android `androidx.credentials:providerevents` and iOS `ASCredentialImportManager` / `ASCredentialExportManager`. |
-| **Google Authenticator `otpauth-migration://offline?data=...`** | **Import Only** (Optional Export with warning) | **Supported (Phase 3/4)** | Proprietary protobuf wrapper containing multiple `otpauth://` accounts. Useful for onboarding migrants from Google Authenticator. **Caveats:** one-way ecosystem lock-in (Google Auth doesn't import back), bulk plaintext master key risk if screenshot/photographed, and **multi-frame batching** (`batch_size`, `batch_index`, `batch_id`) must be handled with immediate memory wipe after import. |
+| **Google Authenticator `otpauth-migration://offline?data=...`** | **Import Only** (Optional Export with warning) | **Supported (Phase 3/4)** | Proprietary protobuf wrapper containing multiple `otpauth://` accounts. Useful for onboarding migrants from Google Authenticator. **Strict Import Validation Limits:** URI length `≤ 4,096` chars; decoded protobuf payload `≤ 8,192` bytes; max `20` accounts per QR frame; max `20` frames per batch (`batch_size` `1..20`, `batch_index` `0..batch_size-1`); reject truncated varints, malformed wire types, unknown critical enum values, duplicate `batch_index` collisions, mismatched `batch_id`, and oversized fields cleanly; detect duplicate account entries via normalized issuer/label/secret fingerprint before save; never log decoded payloads or secrets; **wipe temporary decoded protobuf & secret byte buffers immediately upon completion or error**. One-way ecosystem lock-in (Google Auth doesn't import back) and bulk-compromise risk if photographed. |
 | **Plaintext `otpauth://` URI list / QR** | Export & Import | **Gated Escape Hatch** | Requires fresh biometric auth + unmistakable high-friction warning ("Anyone who sees this file or QR can clone all codes permanently"). Written only to user-chosen destination, never logged or cached. |
 
 > **NIST SP 800-63B-4 AAL Note:** Syncable or bulk-exportable TOTP credentials are fundamentally **not phishing-resistant** and cannot satisfy **AAL3** (capped at **AAL2** max). Any exported/synced TOTP migration carries bulk-compromise risk if the transfer container is exposed.

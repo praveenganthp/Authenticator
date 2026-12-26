@@ -1,0 +1,19 @@
+{
+  "spec": "RFC 4226 Appendix D — HOTP Test Values",
+  "secret_ascii": "12345678901234567890",
+  "secret_base32": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+  "algorithm": "SHA1",
+  "digits": 6,
+  "vectors": [
+    { "counter": 0, "expected": "755224" },
+    { "counter": 1, "expected": "287082" },
+    { "counter": 2, "expected": "359152" },
+    { "counter": 3, "expected": "969429" },
+    { "counter": 4, "expected": "338314" },
+    { "counter": 5, "expected": "254676" },
+    { "counter": 6, "expected": "287922" },
+    { "counter": 7, "expected": "162583" },
+    { "counter": 8, "expected": "399871" },
+    { "counter": 9, "expected": "520489" }
+  ]
+}

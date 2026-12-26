@@ -23,3 +23,25 @@ temp/
 *.keystore
 google-services.json
 GoogleService-Info.plist
+
+# Android / Gradle build outputs
+.gradle/
+**/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# iOS / Swift build outputs
+.build/
+.swiftpm/
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Backend build outputs (future phases)
+node_modules/
+dist/
+coverage/
