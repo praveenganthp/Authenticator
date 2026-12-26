@@ -15,7 +15,7 @@ on:
 
 jobs:
   verify:
-    runs-on: macos-latest
+    runs-on: macos-15
     defaults:
       run:
         working-directory: mobile/ios
