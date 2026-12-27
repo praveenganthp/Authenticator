@@ -26,4 +26,14 @@ class ApiClientSecurityTest {
             SecureAuthApiClient("not-a-url")
         }
     }
+
+    @Test
+    fun parsesChallengeItemWithoutMatchNumber() {
+        val sample = """{"challengeId":"cid-1","rpName":"Acme","actionLabel":"Sign in","nonceBase64Url":"abc","matchLength":2,"matchNumber":"42","issuedAtSeconds":1700000000}"""
+        val res = SecureAuthApiClient.parseChallengeItem(sample) as ApiResult.Success
+        assertEquals("cid-1", res.value.challengeId)
+        assertEquals("Acme", res.value.rpName)
+        assertEquals(2, res.value.matchLength)
+        assertEquals(1700000000L, res.value.issuedAtSeconds)
+    }
 }

@@ -51,13 +51,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.secureauth.core.crypto.AndroidPushKeyManager
 import com.secureauth.core.crypto.LocalBackupArchive
+import com.secureauth.core.crypto.PushSigningProtocol
 import com.secureauth.core.designsystem.GradientPillButton
 import com.secureauth.core.designsystem.SectionCard
 import com.secureauth.core.designsystem.SectionHeading
 import com.secureauth.core.designsystem.StatusBadge
 import com.secureauth.core.network.ApiResult
+import com.secureauth.core.network.PushDecision
 import com.secureauth.core.network.SecureAuthApiClient
+import com.secureauth.core.network.SignedPushResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,6 +87,8 @@ fun CloudBackupScreen(
     var passphrase by remember { mutableStateOf("") }
     var recoveryKeyInput by remember { mutableStateOf("") }
     var serverUrl by remember { mutableStateOf("https://") }
+    var loginSubject by remember { mutableStateOf("") }
+    var loginPassword by remember { mutableStateOf("") }
     var backupBearerToken by remember { mutableStateOf("") }
     var generatedRecoveryKey by remember { mutableStateOf<String?>(null) }
     var pendingEnvelopeJson by remember { mutableStateOf<String?>(null) }
@@ -376,6 +382,81 @@ fun CloudBackupScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (BuildConfig.CLOUD_SYNC_ENABLED) {
+                    Text(
+                        "Account login password is ONLY for server auth — separate from your E2EE Vault Passphrase above.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = loginSubject,
+                        onValueChange = { loginSubject = it },
+                        label = { Text("Backup account email / handle") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = loginPassword,
+                        onValueChange = { loginPassword = it },
+                        label = { Text("Login password (12+ chars)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            enabled = !isBusy && loginSubject.length >= 3 && loginPassword.length >= 12,
+                            onClick = {
+                                val sub = loginSubject.trim()
+                                val pw = loginPassword
+                                loginPassword = ""
+                                isBusy = true
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) {
+                                        runCatching { SecureAuthApiClient(serverUrl).registerBackupAccount(sub, pw) }
+                                            .getOrElse { ApiResult.Failure(0, it.message ?: "Invalid URL") }
+                                    }
+                                    isBusy = false
+                                    when (res) {
+                                        is ApiResult.Success -> {
+                                            backupBearerToken = res.value.accessToken
+                                            serverCheckMessage = "Registered backup account (in-memory session active)."
+                                        }
+                                        is ApiResult.Failure -> serverCheckMessage = "Register failed (${res.statusCode}): ${res.message}"
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        ) { Text("Register") }
+                        OutlinedButton(
+                            enabled = !isBusy && loginSubject.length >= 3 && loginPassword.length >= 12,
+                            onClick = {
+                                val sub = loginSubject.trim()
+                                val pw = loginPassword
+                                loginPassword = ""
+                                isBusy = true
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) {
+                                        runCatching { SecureAuthApiClient(serverUrl).loginBackupAccount(sub, pw) }
+                                            .getOrElse { ApiResult.Failure(0, it.message ?: "Invalid URL") }
+                                    }
+                                    isBusy = false
+                                    when (res) {
+                                        is ApiResult.Success -> {
+                                            backupBearerToken = res.value.accessToken
+                                            serverCheckMessage = "Signed in to backup service (in-memory token active)."
+                                        }
+                                        is ApiResult.Failure -> serverCheckMessage = "Sign-in failed (${res.statusCode}): ${res.message}"
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        ) { Text("Sign In") }
+                    }
                     OutlinedTextField(
                         value = backupBearerToken,
                         onValueChange = { backupBearerToken = it },
@@ -467,6 +548,22 @@ fun CloudBackupScreen(
  */
 @Composable
 fun ConnectedDevicesAndPushScreen(controller: VaultController) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pushKeyManager = remember { AndroidPushKeyManager(context.applicationContext) }
+    var keyMeta by remember { mutableStateOf<AndroidPushKeyManager.KeyMetadata?>(null) }
+    var statusText by remember { mutableStateOf<String?>(null) }
+
+    var pushServerUrl by remember { mutableStateOf("https://") }
+    var tenantId by remember { mutableStateOf("") }
+    var appId by remember { mutableStateOf("") }
+    var deviceId by remember { mutableStateOf("") }
+    var kid by remember { mutableStateOf("") }
+    var challengeId by remember { mutableStateOf("") }
+    var deviceToken by remember { mutableStateOf("") }
+    var matchDigits by remember { mutableStateOf("") }
+    var isBusy by remember { mutableStateOf(false) }
+
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(vertical = 8.dp),
@@ -487,6 +584,26 @@ fun ConnectedDevicesAndPushScreen(controller: VaultController) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            keyMeta = pushKeyManager.ensureKey()
+                            statusText = "ES256 signing key ready in AndroidKeyStore."
+                        } catch (e: Exception) {
+                            statusText = e.message ?: "Unable to initialize Push signing key."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) { Text("Generate / Inspect ES256 Key") }
+                keyMeta?.let { meta ->
+                    Text("Push key tier: ${meta.securityLevel.displayLabel}", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "SPKI SHA-256: ${meta.publicKeyFingerprintHex.take(24)}…",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         item { SectionHeading("Push Authentication & Number Matching") }
@@ -504,11 +621,97 @@ fun ConnectedDevicesAndPushScreen(controller: VaultController) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    "When enrolled in a networked build:\n• Push wake-ups never contain the matching number or approve buttons.\n• You enter the 2- or 3-digit code from your login screen.\n• Your device signs SECUREAUTH-PUSH-V1 with its private ES256 key.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (BuildConfig.CLOUD_SYNC_ENABLED) {
+                    OutlinedTextField(value = pushServerUrl, onValueChange = { pushServerUrl = it }, label = { Text("Server (https://...)") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = tenantId, onValueChange = { tenantId = it }, label = { Text("Tenant UUID") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = appId, onValueChange = { appId = it }, label = { Text("App UUID") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = deviceId, onValueChange = { deviceId = it }, label = { Text("Device UUID") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = kid, onValueChange = { kid = it }, label = { Text("Key ID (kid)") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = challengeId, onValueChange = { challengeId = it }, label = { Text("Challenge UUID") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = deviceToken, onValueChange = { deviceToken = it }, label = { Text("Device Bearer Token") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = matchDigits,
+                        onValueChange = { matchDigits = it.filter(Char::isDigit).take(3) },
+                        label = { Text("Number shown on login screen") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    fun submitDecision(decision: PushDecision) {
+                        isBusy = true
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    val client = SecureAuthApiClient(pushServerUrl)
+                                    val ch = when (val fetched = client.getChallengeForDevice(deviceToken.trim(), challengeId.trim())) {
+                                        is ApiResult.Failure -> return@runCatching fetched
+                                        is ApiResult.Success -> fetched.value
+                                    }
+                                    val signedAt = System.currentTimeMillis() / 1000L
+                                    val canonical = PushSigningProtocol.buildChallengeCanonicalMessage(
+                                        tenantId = tenantId.trim(),
+                                        appId = appId.trim(),
+                                        challengeId = ch.challengeId,
+                                        deviceId = deviceId.trim(),
+                                        kid = kid.trim(),
+                                        nonceBase64Url = ch.nonceBase64Url,
+                                        decision = decision.name,
+                                        matchNumber = matchDigits.trim(),
+                                        serverIssuedAtSeconds = ch.issuedAtSeconds,
+                                        clientSignedAtSeconds = signedAt,
+                                    )
+                                    val sig = pushKeyManager.signEs256P1363Base64Url(canonical)
+                                    client.respondToChallenge(
+                                        deviceToken.trim(),
+                                        SignedPushResponse(
+                                            challengeId = ch.challengeId,
+                                            decision = decision,
+                                            matchNumber = if (decision == PushDecision.APPROVE) matchDigits.trim() else null,
+                                            keyId = kid.trim(),
+                                            clientSignedAtEpochSeconds = signedAt,
+                                            es256SignatureBase64Url = sig,
+                                        ),
+                                    )
+                                }.getOrElse { ApiResult.Failure(0, it.message ?: "Signing failed") }
+                            }
+                            isBusy = false
+                            statusText = when (res) {
+                                is ApiResult.Success -> "Decision submitted: ${decision.name}"
+                                is ApiResult.Failure -> "Request failed (${res.statusCode}): ${res.message}"
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        GradientPillButton(
+                            text = "Approve",
+                            enabled = !isBusy && matchDigits.length >= 2 && challengeId.isNotBlank() && deviceToken.isNotBlank(),
+                            onClick = { submitDecision(PushDecision.APPROVE) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(
+                            enabled = !isBusy && challengeId.isNotBlank() && deviceToken.isNotBlank(),
+                            onClick = { submitDecision(PushDecision.DENY) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        ) { Text("Deny") }
+                    }
+                    OutlinedButton(
+                        enabled = !isBusy && challengeId.isNotBlank() && deviceToken.isNotBlank(),
+                        onClick = { submitDecision(PushDecision.REPORT_SUSPICIOUS) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) { Text("Report Suspicious Attempt") }
+                } else {
+                    Text(
+                        "When enrolled in the connected build:\n• Push wake-ups never contain the matching number or approve buttons.\n• You enter the 2- or 3-digit code from your login screen.\n• Your device signs SECUREAUTH-PUSH-V1 with its private ES256 key.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                statusText?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
             }
         }
     }

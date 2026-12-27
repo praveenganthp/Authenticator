@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq, lt, lte } from 'drizzle-orm';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import * as https from 'node:https';
 import { randomUUID } from 'node:crypto';
@@ -12,7 +12,7 @@ import {
 } from '../../common/crypto-utils';
 import { RedactingLogger } from '../../common/redacting-logger';
 import { DbService } from '../../database/db.service';
-import { applications, webhookDeliveries } from '../../database/schema';
+import { applications, authChallenges, webhookDeliveries } from '../../database/schema';
 
 export interface WebhookEventPayload {
   event: 'challenge.resolved';
@@ -48,6 +48,8 @@ export function computeWebhookBackoffSeconds(attemptCount: number): number {
   const clamped = Math.min(Math.max(attemptCount, 1), 6);
   return Math.min(5 * 2 ** (clamped - 1), 300);
 }
+
+export const MAX_WEBHOOK_ATTEMPTS = 5;
 
 /**
  * Outbound RP webhook delivery service with DNS-pinned SSRF protection,
@@ -143,6 +145,113 @@ export class WebhookService {
     });
 
     return { deliveryId, status: delivered ? 'DELIVERED' : 'FAILED' };
+  }
+
+  /**
+   * Retries due failed webhook deliveries for a tenant (RLS-scoped) with DNS-pinned SSRF
+   * validation and bounded exponential backoff (`MAX_WEBHOOK_ATTEMPTS = 5`).
+   */
+  async processDueRetries(
+    tenantId: string,
+    limit = 20,
+    now = new Date(),
+  ): Promise<{ processed: number; delivered: number; failed: number }> {
+    const due = await this.db.withTenantContext(tenantId, async (tx) =>
+      tx
+        .select({
+          id: webhookDeliveries.id,
+          appId: webhookDeliveries.appId,
+          challengeId: webhookDeliveries.challengeId,
+          attemptCount: webhookDeliveries.attemptCount,
+          challengeStatus: authChallenges.status,
+          resolvedAt: authChallenges.resolvedAt,
+          webhookUrl: applications.webhookUrl,
+          webhookSecretEnc: applications.webhookSecretEnc,
+          webhookSecretNonce: applications.webhookSecretNonce,
+        })
+        .from(webhookDeliveries)
+        .innerJoin(authChallenges, eq(authChallenges.id, webhookDeliveries.challengeId))
+        .innerJoin(applications, eq(applications.id, webhookDeliveries.appId))
+        .where(
+          and(
+            eq(webhookDeliveries.tenantId, tenantId),
+            eq(webhookDeliveries.status, 'FAILED'),
+            lt(webhookDeliveries.attemptCount, MAX_WEBHOOK_ATTEMPTS),
+            lte(webhookDeliveries.nextRetryAt, now),
+          ),
+        )
+        .limit(limit),
+    );
+
+    let deliveredCount = 0;
+    let failedCount = 0;
+    for (const row of due) {
+      if (!row.webhookUrl || !row.webhookSecretEnc || !row.webhookSecretNonce) {
+        continue;
+      }
+      const nextAttempt = row.attemptCount + 1;
+      const payload: WebhookEventPayload = {
+        event: 'challenge.resolved',
+        tenant_id: tenantId,
+        app_id: row.appId,
+        challenge_id: row.challengeId,
+        status: row.challengeStatus,
+        resolved_at: (row.resolvedAt ?? now).toISOString(),
+      };
+      const rawBody = JSON.stringify(payload);
+      const tsSeconds = Math.floor(Date.now() / 1000);
+      const webhookSecret = decryptAes256Gcm(
+        this.config.envelopeMasterKey,
+        row.webhookSecretNonce,
+        row.webhookSecretEnc,
+        Buffer.from(`${tenantId}|${row.appId}|webhook_secret`, 'utf8'),
+      ).toString('utf8');
+      const signature = signWebhookPayload(webhookSecret, tsSeconds, rawBody);
+
+      let httpStatus: number | null = null;
+      let ok = false;
+      try {
+        const parsed = validateWebhookUrl(row.webhookUrl);
+        const pinned = await resolvePinnedSafeIp(parsed.hostname);
+        httpStatus = await this.postPinnedHttps(parsed, pinned, rawBody, {
+          'content-type': 'application/json',
+          'content-length': String(Buffer.byteLength(rawBody, 'utf8')),
+          'x-secureauth-delivery-id': row.id,
+          'x-secureauth-timestamp': String(tsSeconds),
+          'x-secureauth-signature': signature,
+        });
+        ok = httpStatus >= 200 && httpStatus < 300;
+      } catch (err) {
+        this.logger.warn('Webhook retry failed', {
+          deliveryId: row.id,
+          attempt: nextAttempt,
+          reason: err instanceof Error ? err.message : 'unknown',
+        });
+      }
+
+      const nextRetryAt =
+        ok || nextAttempt >= MAX_WEBHOOK_ATTEMPTS
+          ? null
+          : new Date(Date.now() + computeWebhookBackoffSeconds(nextAttempt) * 1000);
+
+      await this.db.withTenantContext(tenantId, async (tx) => {
+        await tx
+          .update(webhookDeliveries)
+          .set({
+            status: ok ? 'DELIVERED' : 'FAILED',
+            attemptCount: nextAttempt,
+            lastHttpStatus: httpStatus,
+            deliveredAt: ok ? new Date() : null,
+            nextRetryAt,
+          })
+          .where(eq(webhookDeliveries.id, row.id));
+      });
+
+      if (ok) deliveredCount++;
+      else failedCount++;
+    }
+
+    return { processed: due.length, delivered: deliveredCount, failed: failedCount };
   }
 
   private postPinnedHttps(

@@ -21,6 +21,23 @@ data class BackupUploadResult(
     val etag: String?,
 )
 
+data class AuthTokenResult(
+    val accessToken: String,
+    val expiresInSeconds: Int,
+    val audience: String,
+)
+
+data class PendingChallengeItem(
+    val challengeId: String,
+    val rpName: String,
+    val actionLabel: String,
+    val nonceBase64Url: String,
+    val contextIpCoarse: String?,
+    val contextUaSummary: String?,
+    val matchLength: Int,
+    val issuedAtSeconds: Long,
+)
+
 /**
  * HTTPS-only SecureAuth API client contract (OpenAPI 0.2.0).
  *
@@ -72,6 +89,70 @@ class SecureAuthApiClient(
         headers = mapOf("Authorization" to "Bearer $backupBearerToken"),
         body = null,
     )
+
+    fun registerBackupAccount(subject: String, loginPassword: String): ApiResult<AuthTokenResult> =
+        postBackupAuth("/api/v1/auth/backup/register", subject, loginPassword)
+
+    fun loginBackupAccount(subject: String, loginPassword: String): ApiResult<AuthTokenResult> =
+        postBackupAuth("/api/v1/auth/backup/token", subject, loginPassword)
+
+    fun requestDeviceNonce(tenantId: String, deviceId: String): ApiResult<String> {
+        val body = """{"tenantId":"${escapeJson(tenantId)}","deviceId":"${escapeJson(deviceId)}"}"""
+        return when (val res = execute("POST", "/api/v1/auth/device/nonce", mapOf("Content-Type" to "application/json"), body)) {
+            is ApiResult.Failure -> res
+            is ApiResult.Success -> {
+                val nonce = extractJsonString(res.value, "nonceBase64Url")
+                    ?: return ApiResult.Failure(0, "Missing nonce in server response")
+                ApiResult.Success(nonce)
+            }
+        }
+    }
+
+    fun authenticateDevice(
+        tenantId: String,
+        deviceId: String,
+        kid: String,
+        nonceBase64Url: String,
+        timestampSeconds: Long,
+        signatureBase64Url: String,
+    ): ApiResult<AuthTokenResult> {
+        val body = """{"tenantId":"${escapeJson(tenantId)}","deviceId":"${escapeJson(deviceId)}","kid":"${escapeJson(kid)}","nonceBase64Url":"${escapeJson(nonceBase64Url)}","timestampSeconds":$timestampSeconds,"signatureBase64Url":"${escapeJson(signatureBase64Url)}"}"""
+        return parseTokenResponse(
+            execute("POST", "/api/v1/auth/device/token", mapOf("Content-Type" to "application/json"), body),
+        )
+    }
+
+    fun getChallengeForDevice(deviceBearerToken: String, challengeId: String): ApiResult<PendingChallengeItem> {
+        return when (
+            val res = execute(
+                method = "GET",
+                path = "/api/v1/challenges/$challengeId",
+                headers = mapOf("Authorization" to "Bearer $deviceBearerToken"),
+                body = null,
+            )
+        ) {
+            is ApiResult.Failure -> res
+            is ApiResult.Success -> parseChallengeItem(res.value)
+        }
+    }
+
+    private fun postBackupAuth(path: String, subject: String, loginPassword: String): ApiResult<AuthTokenResult> {
+        val body = """{"subject":"${escapeJson(subject)}","password":"${escapeJson(loginPassword)}"}"""
+        return parseTokenResponse(
+            execute("POST", path, mapOf("Content-Type" to "application/json"), body),
+        )
+    }
+
+    private fun parseTokenResponse(res: ApiResult<String>): ApiResult<AuthTokenResult> = when (res) {
+        is ApiResult.Failure -> res
+        is ApiResult.Success -> {
+            val token = extractJsonString(res.value, "accessToken")
+                ?: return ApiResult.Failure(0, "Missing accessToken in response")
+            val exp = extractJsonInt(res.value, "expiresIn") ?: 900
+            val aud = extractJsonString(res.value, "audience") ?: ""
+            ApiResult.Success(AuthTokenResult(token, exp, aud))
+        }
+    }
 
     fun respondToChallenge(
         deviceBearerToken: String,
@@ -157,5 +238,24 @@ class SecureAuthApiClient(
 
         private fun extractJsonInt(json: String, key: String): Int? =
             Regex(""""$key"\s*:\s*(\d+)""").find(json)?.groupValues?.get(1)?.toIntOrNull()
+
+        private fun extractJsonLong(json: String, key: String): Long? =
+            Regex(""""$key"\s*:\s*(\d+)""").find(json)?.groupValues?.get(1)?.toLongOrNull()
+
+        /**
+         * Parses a challenge DTO for DEVICE strictly omitting `matchNumber` even if present.
+         */
+        internal fun parseChallengeItem(json: String): ApiResult<PendingChallengeItem> {
+            val id = extractJsonString(json, "challengeId")
+                ?: return ApiResult.Failure(0, "Missing challengeId")
+            val rpName = extractJsonString(json, "rpName") ?: "Integrated App"
+            val action = extractJsonString(json, "actionLabel") ?: "Verify sign-in"
+            val nonce = extractJsonString(json, "nonceBase64Url") ?: ""
+            val ip = extractJsonString(json, "contextIpCoarse")
+            val ua = extractJsonString(json, "contextUaSummary")
+            val matchLen = extractJsonInt(json, "matchLength") ?: 2
+            val issuedAt = extractJsonLong(json, "issuedAtSeconds") ?: 0L
+            return ApiResult.Success(PendingChallengeItem(id, rpName, action, nonce, ip, ua, matchLen, issuedAt))
+        }
     }
 }
