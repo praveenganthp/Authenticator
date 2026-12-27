@@ -12,8 +12,27 @@ android {
         applicationId = "com.secureauth.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.6.0"
+        versionCode = 9
+        versionName = "0.7.0"
+    }
+
+    flavorDimensions += "mode"
+    productFlavors {
+        // Default strictly offline authenticator: ZERO INTERNET permission in merged manifest (ADR-005).
+        create("offline") {
+            dimension = "mode"
+            isDefault = true
+            buildConfigField("boolean", "CLOUD_SYNC_ENABLED", "false")
+            buildConfigField("String", "BUILD_MODE_LABEL", "\"Offline\"")
+        }
+        // Opt-in connected flavor for testing E2EE Cloud Backup & Push Auth against an HTTPS backend.
+        create("connected") {
+            dimension = "mode"
+            applicationIdSuffix = ".connected"
+            versionNameSuffix = "-connected"
+            buildConfigField("boolean", "CLOUD_SYNC_ENABLED", "true")
+            buildConfigField("String", "BUILD_MODE_LABEL", "\"Connected\"")
+        }
     }
 
     signingConfigs {
@@ -40,6 +59,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {

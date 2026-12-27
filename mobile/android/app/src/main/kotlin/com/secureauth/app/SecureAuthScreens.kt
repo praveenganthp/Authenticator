@@ -390,15 +390,12 @@ fun SecureAuthAppShell(
                             onMessage = ::showMessage,
                         )
                         SecureAuthRoute.AUTH_HISTORY -> AuthHistoryScreen(controller = controller)
-                        SecureAuthRoute.BACKUP_RECOVERY -> UpcomingFeatureScreen(
-                            icon = Icons.Rounded.CloudOff,
-                            title = "Encrypted Cloud Sync",
-                            description = "Cloud backup is OFF by default. Optional zero-knowledge end-to-end encrypted sync (Argon2id + AES-256-GCM + 256-bit Recovery Key) is planned in a future release. You can export an encrypted local .sabak backup today in Privacy & Backup.",
+                        SecureAuthRoute.BACKUP_RECOVERY -> CloudBackupScreen(
+                            controller = controller,
+                            onMessage = ::showMessage,
                         )
-                        SecureAuthRoute.REGISTERED_DEVICES -> UpcomingFeatureScreen(
-                            icon = Icons.Rounded.Devices,
-                            title = "Connected Devices & Push Auth",
-                            description = "Hardware-backed push authentication with number matching applies only to services that explicitly integrate SecureAuth. This device currently operates in standalone offline mode.",
+                        SecureAuthRoute.REGISTERED_DEVICES -> ConnectedDevicesAndPushScreen(
+                            controller = controller,
                         )
                         SecureAuthRoute.ABOUT_DOCS -> AboutScreen()
                     }
@@ -882,39 +879,10 @@ private fun SettingsHubScreen(
                 SettingsNavigationRow(
                     icon = Icons.Rounded.Info,
                     title = "About SecureAuth",
-                    subtitle = "Version 0.6.0, standards & MIT license",
+                    subtitle = "Version 0.7.0, standards & MIT license",
                     onClick = { onNavigate(SecureAuthRoute.ABOUT_DOCS) },
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun UpcomingFeatureScreen(
-    icon: ImageVector,
-    title: String,
-    description: String,
-) {
-    val extra = LocalSecureAuthColors.current
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize().padding(top = 12.dp),
-    ) {
-        SectionCard {
-            Box(
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .background(extra.iconWellBg)
-                    .border(1.dp, extra.iconWellBorder, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            }
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            StatusBadge(text = "Not yet enabled")
         }
     }
 }
@@ -942,7 +910,7 @@ private fun AboutScreen() {
                     )
                     Column {
                         Text("SecureAuth", style = MaterialTheme.typography.titleLarge)
-                        Text("Version 0.6.0 • MIT License", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Version 0.7.0 • MIT License", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Text(

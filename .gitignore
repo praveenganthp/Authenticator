@@ -46,4 +46,5 @@ DerivedData/
 node_modules/
 dist/
 coverage/
+*.tsbuildinfo
 backend/data/

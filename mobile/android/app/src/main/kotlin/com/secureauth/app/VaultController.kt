@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.secureauth.core.crypto.DualSlotBackupEnvelope
 import com.secureauth.core.crypto.LocalBackupArchive
 import com.secureauth.core.otp.AccountCategory
 import com.secureauth.core.otp.GoogleAuthMigrationDecoder
@@ -195,6 +196,79 @@ class VaultController(private val vault: SqlCipherLocalVault) {
         refreshLists()
         return result
     }
+
+    /**
+     * Phase 5 Dual-Slot E2EE Cloud Backup envelope creation (runs Argon2id on Dispatchers.IO).
+     * Passphrase & plaintext are zeroed immediately after encryption.
+     */
+    suspend fun createDualSlotBackupAsync(passphrase: CharArray): DualSlotBackupEnvelope.CreatedBackup {
+        val created = withContext(Dispatchers.IO) {
+            val plaintext = vault.exportAccountsPlaintextJson()
+            try {
+                DualSlotBackupEnvelope.createInitialBackup(passphrase, plaintext)
+            } finally {
+                ZeroableBytes.wipe(plaintext)
+                ZeroableBytes.wipe(passphrase)
+            }
+        }
+        vault.putSetting("cloud_backup_id", created.backupId)
+        vault.putSetting("cloud_backup_revision", created.revision.toString())
+        vault.recordHistory("CLOUD_ENVELOPE_CREATED", HistoryOutcome.SUCCESS, "Dual-slot E2EE envelope rev ${created.revision}")
+        refreshLists()
+        return created
+    }
+
+    suspend fun rotateDualSlotBackupAsync(newPassphrase: CharArray): DualSlotBackupEnvelope.CreatedBackup {
+        val backupId = vault.getSetting("cloud_backup_id", "").ifBlank { java.util.UUID.randomUUID().toString() }
+        val nextRev = (vault.getSetting("cloud_backup_revision", "1").toIntOrNull() ?: 1) + 1
+        val rotated = withContext(Dispatchers.IO) {
+            val plaintext = vault.exportAccountsPlaintextJson()
+            try {
+                DualSlotBackupEnvelope.rotateVaultMasterKey(newPassphrase, plaintext, backupId, nextRev)
+            } finally {
+                ZeroableBytes.wipe(plaintext)
+                ZeroableBytes.wipe(newPassphrase)
+            }
+        }
+        vault.putSetting("cloud_backup_id", rotated.backupId)
+        vault.putSetting("cloud_backup_revision", rotated.revision.toString())
+        vault.recordHistory("CLOUD_VMK_ROTATED", HistoryOutcome.SUCCESS, "Rotated VMK to rev ${rotated.revision}")
+        refreshLists()
+        return rotated
+    }
+
+    suspend fun restoreDualSlotWithPassphraseAsync(passphrase: CharArray, envelopeJson: String): Pair<Int, Int> {
+        val result = withContext(Dispatchers.IO) {
+            val restored = try {
+                DualSlotBackupEnvelope.restoreWithPassphrase(passphrase, envelopeJson)
+            } finally {
+                ZeroableBytes.wipe(passphrase)
+            }
+            try {
+                vault.importAccountsFromPlaintextJson(restored.plaintextUtf8)
+            } finally {
+                ZeroableBytes.wipe(restored.plaintextUtf8)
+            }
+        }
+        refreshLists()
+        return result
+    }
+
+    suspend fun restoreDualSlotWithRecoveryKeyAsync(recoveryKey: String, envelopeJson: String): Pair<Int, Int> {
+        val result = withContext(Dispatchers.IO) {
+            val restored = DualSlotBackupEnvelope.restoreWithRecoveryKey(recoveryKey, envelopeJson)
+            try {
+                vault.importAccountsFromPlaintextJson(restored.plaintextUtf8)
+            } finally {
+                ZeroableBytes.wipe(restored.plaintextUtf8)
+            }
+        }
+        refreshLists()
+        return result
+    }
+
+    fun getCloudBackupRevision(): Int = vault.getSetting("cloud_backup_revision", "0").toIntOrNull() ?: 0
+    fun getCloudBackupId(): String = vault.getSetting("cloud_backup_id", "")
 
     fun wipeAllLocalData() {
         vault.wipeAllLocalDataSync()

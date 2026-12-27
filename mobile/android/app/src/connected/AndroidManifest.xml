@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Opt-in `connected` flavor ONLY: allows HTTPS calls to SecureAuth backend (still zero cleartext, zero ads). -->
+    <!-- Default `offline` flavor NEVER merges this permission. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>
