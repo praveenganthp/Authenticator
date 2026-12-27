@@ -17,6 +17,7 @@ export interface RateLimitResult {
 export class RateLimiterService implements OnModuleDestroy {
   private readonly redis: Redis | null;
   private readonly memoryWindows = new Map<string, number[]>();
+  private readonly memoryFlags = new Map<string, number>();
 
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {
     if (config.redisUrl) {
@@ -75,6 +76,41 @@ export class RateLimiterService implements OnModuleDestroy {
       remaining: Math.max(0, limit - entries.length),
       resetAfterSeconds: windowSeconds,
     };
+  }
+
+  /**
+   * Anti-MFA-fatigue suspicious report cooldown flag (`sa:{env}:lock:...`).
+   */
+  async setCooldownFlag(key: string, ttlSeconds: number): Promise<void> {
+    const fullKey = `${this.config.redisKeyPrefix}:lock:${key}`;
+    if (this.redis) {
+      try {
+        await this.redis.set(fullKey, '1', 'EX', ttlSeconds);
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+    this.memoryFlags.set(fullKey, Date.now() + ttlSeconds * 1000);
+  }
+
+  async isCooldownActive(key: string): Promise<boolean> {
+    const fullKey = `${this.config.redisKeyPrefix}:lock:${key}`;
+    if (this.redis) {
+      try {
+        const val = await this.redis.get(fullKey);
+        return val === '1';
+      } catch {
+        // Fallback below
+      }
+    }
+    const expiresAt = this.memoryFlags.get(fullKey);
+    if (!expiresAt) return false;
+    if (Date.now() >= expiresAt) {
+      this.memoryFlags.delete(fullKey);
+      return false;
+    }
+    return true;
   }
 
   async onModuleDestroy(): Promise<void> {

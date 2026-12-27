@@ -55,4 +55,19 @@ describe('PostgreSQL RLS & schema isolation static security audit (ADR-002, ADR-
     expect(dbServiceSrc).toContain("set_config('app.current_tenant_id', ${tenantId}, true)");
     expect(dbServiceSrc).toContain("set_config('app.current_tenant_id', '', true)");
   });
+
+  it('migration 0002 enables FORCE RLS on device_auth_nonces and isolates backup_auth_credentials', () => {
+    const m2Path = path.resolve(
+      __dirname,
+      '../src/database/migrations/0002_backup_auth_and_device_auth.sql',
+    );
+    const m2 = fs.readFileSync(m2Path, 'utf8');
+    expect(m2).toContain('ALTER TABLE push_core.device_auth_nonces ENABLE ROW LEVEL SECURITY;');
+    expect(m2).toContain('ALTER TABLE push_core.device_auth_nonces FORCE ROW LEVEL SECURITY;');
+    expect(m2).toContain('CREATE POLICY tenant_isolation_policy ON push_core.device_auth_nonces');
+
+    const backupTableSql = m2.split('-- 2. Single-use nonces')[0] ?? '';
+    expect(backupTableSql).toContain('backup_vault.backup_auth_credentials');
+    expect(backupTableSql).not.toContain('REFERENCES push_core.');
+  });
 });

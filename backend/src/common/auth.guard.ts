@@ -4,14 +4,22 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { APP_CONFIG, AppConfig } from './config';
-import { ScopedTokenClaims, verifyScopedToken } from './crypto-utils';
+import { constantTimeEqual, ScopedTokenClaims, sha256, verifyScopedToken } from './crypto-utils';
+
+export type AuthRole = 'ADMIN' | 'AUDITOR' | 'RP_APP' | 'DEVICE' | 'MEMBER';
+
+export const ROLES_KEY = 'secureauth:roles';
+export const Roles = (...roles: AuthRole[]) => SetMetadata(ROLES_KEY, roles);
 
 export interface AuthenticatedRequest {
   headers: Record<string, string | string[] | undefined>;
   ip?: string;
+  url?: string;
   authClaims?: ScopedTokenClaims;
 }
 
@@ -22,6 +30,32 @@ function extractBearer(req: AuthenticatedRequest): string {
     throw new UnauthorizedException('Missing Bearer token');
   }
   return header.slice(7).trim();
+}
+
+/**
+ * Guard for platform-level bootstrap actions (e.g., creating a brand-new tenant).
+ * Compares SHA-256(X-Platform-Admin-Key) against PLATFORM_ADMIN_KEY_HASH_HEX in constant time.
+ */
+@Injectable()
+export class PlatformAdminGuard implements CanActivate {
+  constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    if (!this.config.platformAdminKeyHash) {
+      throw new ForbiddenException('Platform admin bootstrap key is not configured');
+    }
+    const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const raw = req.headers['x-platform-admin-key'];
+    const key = Array.isArray(raw) ? raw[0] : raw;
+    if (!key || key.length < 24) {
+      throw new UnauthorizedException('Missing or invalid platform admin key');
+    }
+    const digest = sha256(key);
+    if (!constantTimeEqual(digest, this.config.platformAdminKeyHash)) {
+      throw new ForbiddenException('Invalid platform admin key');
+    }
+    return true;
+  }
 }
 
 /**
@@ -54,6 +88,30 @@ export class PushAuthGuard implements CanActivate {
       throw new ForbiddenException('Push Auth token requires a valid tenant context (tid)');
     }
     req.authClaims = claims;
+    return true;
+  }
+}
+
+/**
+ * Role-Based Access Control guard (must run after PushAuthGuard).
+ */
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const required = this.reflector.getAllAndOverride<AuthRole[] | undefined>(ROLES_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (!required || required.length === 0) {
+      return true;
+    }
+    const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const role = req.authClaims?.role as AuthRole | undefined;
+    if (!role || !required.includes(role)) {
+      throw new ForbiddenException(`Requires role: ${required.join(' | ')}`);
+    }
     return true;
   }
 }

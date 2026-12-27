@@ -19,8 +19,6 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { eq } from 'drizzle-orm';
-import * as fs from 'node:fs/promises';
-import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AuthenticatedRequest, BackupAuthGuard } from '../../common/auth.guard';
@@ -28,6 +26,7 @@ import { APP_CONFIG, AppConfig } from '../../common/config';
 import { sha256 } from '../../common/crypto-utils';
 import { DbService } from '../../database/db.service';
 import { backupAccounts, vaultSnapshots } from '../../database/schema';
+import { BackupStorageService } from './storage-adapter';
 
 /**
  * Strict Zero-Knowledge E2EE Backup Envelope Schema (ADR-003, ADR-006).
@@ -81,6 +80,7 @@ export class BackupService {
   constructor(
     private readonly db: DbService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly storage: BackupStorageService,
   ) {}
 
   validateEnvelopePayload(raw: unknown): { dto: BackupEnvelopeDto; serialized: Buffer; digest: Buffer } {
@@ -159,7 +159,7 @@ export class BackupService {
       }
 
       const storageKey = `${account.id}/${dto.backup_id}/rev-${dto.revision}.json`;
-      await this.writeBlob(storageKey, serialized);
+      await this.storage.put(storageKey, serialized);
       const now = new Date();
 
       if (existing) {
@@ -216,7 +216,7 @@ export class BackupService {
       if (!snapshot) {
         throw new NotFoundException('No E2EE backup snapshot found');
       }
-      const blob = await this.readBlob(snapshot.objectStorageKey);
+      const blob = await this.storage.get(snapshot.objectStorageKey);
       return {
         revision: snapshot.revision,
         etag: `"${snapshot.revision}"`,
@@ -242,33 +242,10 @@ export class BackupService {
         .where(eq(vaultSnapshots.backupAccountId, account.id));
       await tx.delete(backupAccounts).where(eq(backupAccounts.id, account.id));
       for (const s of snapshots) {
-        await this.deleteBlob(s.objectStorageKey);
+        await this.storage.remove(s.objectStorageKey);
       }
       return { deleted: true, purgedSnapshots: snapshots.length };
     });
-  }
-
-  private resolveSafeBlobPath(key: string): string {
-    const root = path.resolve(this.config.backupStorageDir);
-    const full = path.resolve(root, key);
-    if (!full.startsWith(`${root}${path.sep}`)) {
-      throw new BadRequestException('Invalid storage key path');
-    }
-    return full;
-  }
-
-  private async writeBlob(key: string, data: Buffer): Promise<void> {
-    const fullPath = this.resolveSafeBlobPath(key);
-    await fs.mkdir(path.dirname(fullPath), { recursive: true, mode: 0o700 });
-    await fs.writeFile(fullPath, data, { mode: 0o600 });
-  }
-
-  private async readBlob(key: string): Promise<Buffer> {
-    return fs.readFile(this.resolveSafeBlobPath(key));
-  }
-
-  private async deleteBlob(key: string): Promise<void> {
-    await fs.rm(this.resolveSafeBlobPath(key), { force: true });
   }
 }
 

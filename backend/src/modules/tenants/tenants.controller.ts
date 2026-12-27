@@ -16,7 +16,13 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { AuthenticatedRequest, PushAuthGuard } from '../../common/auth.guard';
+import {
+  AuthenticatedRequest,
+  PlatformAdminGuard,
+  PushAuthGuard,
+  Roles,
+  RolesGuard,
+} from '../../common/auth.guard';
 import { APP_CONFIG, AppConfig } from '../../common/config';
 import {
   encryptAes256Gcm,
@@ -176,15 +182,16 @@ export class TenantsService {
 }
 
 @ApiTags('Tenants & Applications')
-@ApiBearerAuth()
 @Controller('api/v1')
-@UseGuards(PushAuthGuard)
 export class TenantsController {
   constructor(private readonly tenantsService: TenantsService) {}
 
   @Post('tenants')
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create a Push Authentication tenant (never stores third-party OTP secrets)' })
+  @UseGuards(PlatformAdminGuard)
+  @ApiOperation({
+    summary: 'Bootstrap a new Push Auth tenant (requires X-Platform-Admin-Key)',
+  })
   createTenant(@Body() body: unknown) {
     const parsed = createTenantSchema.safeParse(body);
     if (!parsed.success) {
@@ -194,6 +201,9 @@ export class TenantsController {
   }
 
   @Get('tenants/current')
+  @ApiBearerAuth()
+  @UseGuards(PushAuthGuard, RolesGuard)
+  @Roles('ADMIN', 'AUDITOR', 'RP_APP')
   @ApiOperation({ summary: 'Fetch the authenticated tenant configuration (RLS-scoped)' })
   getCurrent(@Req() req: AuthenticatedRequest) {
     return this.tenantsService.getTenant(req.authClaims!.tid!);
@@ -201,6 +211,9 @@ export class TenantsController {
 
   @Post('applications')
   @HttpCode(HttpStatus.CREATED)
+  @ApiBearerAuth()
+  @UseGuards(PushAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   @ApiOperation({ summary: 'Register an integrated Relying Party application with SSRF-validated webhook URL' })
   registerApp(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
     const parsed = createAppSchema.safeParse(body);
@@ -211,12 +224,18 @@ export class TenantsController {
   }
 
   @Get('applications')
+  @ApiBearerAuth()
+  @UseGuards(PushAuthGuard, RolesGuard)
+  @Roles('ADMIN', 'AUDITOR')
   @ApiOperation({ summary: 'List integrated RP applications inside the current tenant (RLS-scoped)' })
   listApps(@Req() req: AuthenticatedRequest) {
     return this.tenantsService.listApplications(req.authClaims!.tid!);
   }
 
   @Get('applications/:id')
+  @ApiBearerAuth()
+  @UseGuards(PushAuthGuard, RolesGuard)
+  @Roles('ADMIN', 'AUDITOR')
   @ApiOperation({ summary: 'Get application metadata by ID inside the current tenant' })
   async getApp(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     const list = await this.tenantsService.listApplications(req.authClaims!.tid!);

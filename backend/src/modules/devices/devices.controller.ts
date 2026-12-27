@@ -20,7 +20,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { AuthenticatedRequest, PushAuthGuard } from '../../common/auth.guard';
+import { AuthenticatedRequest, PushAuthGuard, Roles, RolesGuard } from '../../common/auth.guard';
 import { APP_CONFIG, AppConfig } from '../../common/config';
 import {
   buildEnrollmentPopMessage,
@@ -56,6 +56,17 @@ const enrollDeviceSchema = z.object({
 
 const revokeDeviceSchema = z.object({
   reason: z.string().min(2).max(200).optional().default('USER_REVOKED'),
+});
+
+const rotateKeySchema = z.object({
+  oldKid: z.string().uuid(),
+  newPublicKeySpkiBase64: z.string().min(60).max(1024),
+  newSecurityLevel: z.enum(['HARDWARE_SECURE_ELEMENT', 'HARDWARE_TEE', 'SOFTWARE_FALLBACK']),
+  /** ES256 signature by the EXISTING active key over `SECUREAUTH-ROTATE-V1\ndevice_id=...\nold_kid=...\nnew_pub_fp=...\nts=...` */
+  oldKeySignatureBase64Url: z.string().min(60).max(256),
+  /** ES256 Proof-of-Possession signature by the NEW key over the same message */
+  newKeyPopSignatureBase64Url: z.string().min(60).max(256),
+  timestampSeconds: z.number().int(),
 });
 
 /**
@@ -315,17 +326,109 @@ export class DevicesService {
       return { deviceId, status: 'REVOKED', revokedAt: now.toISOString() };
     });
   }
+
+  async rotateDeviceKey(
+    tenantId: string,
+    deviceId: string,
+    input: z.infer<typeof rotateKeySchema>,
+    nowSeconds = Math.floor(Date.now() / 1000),
+  ) {
+    if (Math.abs(nowSeconds - input.timestampSeconds) > 120) {
+      throw new BadRequestException('Key rotation timestamp drift exceeds 120 seconds');
+    }
+    const newSpki = Buffer.from(input.newPublicKeySpkiBase64, 'base64');
+    let newFingerprint: Buffer;
+    try {
+      newFingerprint = validateP256Spki(newSpki);
+    } catch (err) {
+      throw new BadRequestException(err instanceof Error ? err.message : 'Invalid new P-256 key');
+    }
+    const canonical = Buffer.from(
+      [
+        'SECUREAUTH-ROTATE-V1',
+        `device_id=${deviceId}`,
+        `old_kid=${input.oldKid}`,
+        `new_pub_fp=${newFingerprint.toString('hex')}`,
+        `ts=${input.timestampSeconds}`,
+      ].join('\n'),
+      'utf8',
+    );
+    const oldSig = Buffer.from(input.oldKeySignatureBase64Url, 'base64url');
+    const newPop = Buffer.from(input.newKeyPopSignatureBase64Url, 'base64url');
+    if (!verifyEs256Signature(newSpki, canonical, newPop, 'auto')) {
+      throw new UnauthorizedException('New key Proof-of-Possession verification failed');
+    }
+
+    const newKid = randomUUID();
+    const now = new Date(nowSeconds * 1000);
+    return this.db.withTenantContext(tenantId, async (tx) => {
+      const [oldKey] = await tx
+        .select()
+        .from(deviceKeys)
+        .where(
+          and(
+            eq(deviceKeys.tenantId, tenantId),
+            eq(deviceKeys.deviceId, deviceId),
+            eq(deviceKeys.id, input.oldKid),
+            eq(deviceKeys.status, 'ACTIVE'),
+          ),
+        )
+        .limit(1);
+      if (!oldKey) {
+        throw new NotFoundException('Active key not found for rotation');
+      }
+      if (!verifyEs256Signature(oldKey.publicKeySpki, canonical, oldSig, 'auto')) {
+        throw new UnauthorizedException('Existing key rotation signature verification failed');
+      }
+
+      await tx
+        .update(deviceKeys)
+        .set({ status: 'ROTATED', rotatedAt: now })
+        .where(and(eq(deviceKeys.tenantId, tenantId), eq(deviceKeys.id, oldKey.id)));
+
+      await tx.insert(deviceKeys).values({
+        id: newKid,
+        tenantId,
+        deviceId,
+        algorithm: 'ES256',
+        publicKeySpki: newSpki,
+        publicKeyFingerprint: newFingerprint,
+        securityLevel: input.newSecurityLevel,
+        status: 'ACTIVE',
+      });
+
+      await this.audit.appendInTransaction(tx, {
+        tenantId,
+        actorType: 'DEVICE',
+        actorId: deviceId,
+        eventType: 'DEVICE_KEY_ROTATED',
+        resourceType: 'device_key',
+        resourceId: newKid,
+        outcome: 'SUCCESS',
+        metadata: { oldKid: oldKey.id, newSecurityLevel: input.newSecurityLevel },
+      });
+
+      return {
+        deviceId,
+        rotatedOutKid: oldKey.id,
+        newKid,
+        publicKeyFingerprintHex: newFingerprint.toString('hex'),
+        status: 'ACTIVE',
+      };
+    });
+  }
 }
 
 @ApiTags('Devices & Public-Key Registry')
 @ApiBearerAuth()
 @Controller('api/v1')
-@UseGuards(PushAuthGuard)
+@UseGuards(PushAuthGuard, RolesGuard)
 export class DevicesController {
   constructor(private readonly devicesService: DevicesService) {}
 
   @Post('enrollment-tokens')
   @HttpCode(HttpStatus.CREATED)
+  @Roles('ADMIN', 'RP_APP')
   @ApiOperation({ summary: 'Issue a single-use 5-minute CSPRNG device enrollment token' })
   issueToken(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
     const parsed = createEnrollmentTokenSchema.safeParse(body);
@@ -341,6 +444,7 @@ export class DevicesController {
 
   @Post('devices/enroll')
   @HttpCode(HttpStatus.CREATED)
+  @Roles('ADMIN', 'RP_APP', 'MEMBER')
   @ApiOperation({ summary: 'Register device and P-256 public key with ES256 Proof-of-Possession' })
   enroll(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
     const parsed = enrollDeviceSchema.safeParse(body);
@@ -351,14 +455,34 @@ export class DevicesController {
   }
 
   @Get('devices')
+  @Roles('ADMIN', 'AUDITOR')
   @ApiOperation({ summary: 'List registered devices inside current tenant (RLS-scoped)' })
   list(@Req() req: AuthenticatedRequest) {
     return this.devicesService.listDevices(req.authClaims!.tid!);
   }
 
+  @Post('devices/:id/keys/rotate')
+  @HttpCode(HttpStatus.OK)
+  @Roles('DEVICE')
+  @ApiOperation({ summary: 'Rotate device ES256 signing key (dual-signed by old + new key)' })
+  rotateKey(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    if (req.authClaims!.sub !== id) {
+      throw new UnauthorizedException('Device can only rotate its own signing key');
+    }
+    const parsed = rotateKeySchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+    return this.devicesService.rotateDeviceKey(req.authClaims!.tid!, id, parsed.data);
+  }
+
   @Delete('devices/:id')
+  @Roles('ADMIN', 'DEVICE')
   @ApiOperation({ summary: 'Revoke a device and all associated ES256 public keys' })
   revoke(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    if (req.authClaims!.role === 'DEVICE' && req.authClaims!.sub !== id) {
+      throw new UnauthorizedException('Device can only revoke itself');
+    }
     const parsed = revokeDeviceSchema.safeParse(body ?? {});
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.flatten());

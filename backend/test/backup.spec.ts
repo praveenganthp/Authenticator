@@ -11,6 +11,7 @@ import { AppConfig } from '../src/common/config';
 import { signScopedToken } from '../src/common/crypto-utils';
 import { DbService } from '../src/database/db.service';
 import { BackupService } from '../src/modules/backup/backup.controller';
+import { BackupStorageService } from '../src/modules/backup/storage-adapter';
 
 function makeConfig(): AppConfig {
   return {
@@ -26,6 +27,11 @@ function makeConfig(): AppConfig {
     redisKeyPrefix: 'sa:test',
     backupStorageDir: '/tmp/secureauth-test-blobs',
     backupMaxBytes: 10 * 1024 * 1024,
+    tokenTtlSeconds: 900,
+    platformAdminKeyHash: null,
+    s3: null,
+    fcm: null,
+    apns: null,
     corsOrigins: [],
   };
 }
@@ -73,7 +79,7 @@ function mockCtx(token: string): ExecutionContext {
 
 describe('E2EE Backup isolation & envelope validation (ADR-003, ADR-006)', () => {
   const config = makeConfig();
-  const svc = new BackupService({} as DbService, config);
+  const svc = new BackupService({} as DbService, config, new BackupStorageService(config));
 
   it('accepts valid dual-slot E2EE backup envelope', () => {
     const validated = svc.validateEnvelopePayload(makeEnvelope());

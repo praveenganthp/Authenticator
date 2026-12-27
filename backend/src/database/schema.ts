@@ -219,11 +219,34 @@ export const auditEvents = pushCore.table('audit_events', {
   occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const deviceAuthNonces = pushCore.table('device_auth_nonces', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id, { onDelete: 'cascade' }),
+  deviceId: uuid('device_id')
+    .notNull()
+    .references(() => devices.id, { onDelete: 'cascade' }),
+  nonceHash: bytea('nonce_hash').notNull().unique(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /**
  * Isolated Zero-Knowledge E2EE Backup Schema (`backup_vault`) — ADR-006.
  * ZERO foreign keys to `push_core.tenants` or `push_core.applications`.
  */
 export const backupVault = pgSchema('backup_vault');
+
+export const backupAuthCredentials = backupVault.table('backup_auth_credentials', {
+  id: uuid('id').primaryKey(),
+  authSubject: text('auth_subject').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  status: text('status').notNull().default('ACTIVE'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const backupAccounts = backupVault.table('backup_accounts', {
   id: uuid('id').primaryKey(),
