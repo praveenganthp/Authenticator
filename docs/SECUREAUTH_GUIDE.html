@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SecureAuth — Beginner-Friendly Technical & Logic Reference Guide</title>
+  <style>
+    :root {
+      --bg: #05070d;
+      --bg-glow: rgba(29, 78, 216, 0.34);
+      --surface: #0d121d;
+      --surface-alt: #141c2e;
+      --border: rgba(255, 255, 255, 0.12);
+      --divider: rgba(255, 255, 255, 0.08);
+      --text: #f8fafc;
+      --muted: #a8b3c7;
+      --accent: #60a5fa;
+      --accent-strong: #2563eb;
+      --accent-end: #1e3a8a;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.14);
+      --code-bg: #080c16;
+      --radius: 18px;
+      --shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    html[data-theme="light"] {
+      --bg: #f4f7fc;
+      --bg-glow: rgba(37, 99, 235, 0.12);
+      --surface: #ffffff;
+      --surface-alt: #eaf0fa;
+      --border: #d5dfef;
+      --divider: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #1d4ed8;
+      --accent-strong: #2563eb;
+      --accent-end: #1e40af;
+      --accent-soft: #dbeafe;
+      --green: #047857;
+      --green-soft: #d1fae5;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --red: #b91c1c;
+      --red-soft: #fee2e2;
+      --code-bg: #f1f5f9;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 50% 0%, var(--bg-glow), transparent 46%), var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      min-height: 100vh;
+    }
+
+    code, pre, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      max-width: 1380px;
+      margin: 0 auto;
+    }
+
+    /* Sidebar */
+    aside {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 24px 18px;
+      border-right: 1px solid var(--divider);
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #0b1e4a);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .brand-name { font-size: 20px; font-weight: 700; letter-spacing: -0.4px; }
+    .brand-name span { color: var(--accent); font-weight: 500; }
+
+    .theme-btn {
+      width: 100%;
+      padding: 9px 12px;
+      margin-bottom: 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .theme-btn:hover { border-color: var(--accent); }
+
+    nav a {
+      display: block;
+      padding: 8px 12px;
+      margin: 2px 0;
+      border-radius: 10px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+    }
+    nav a:hover, nav a.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .nav-group {
+      margin: 14px 12px 6px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      opacity: 0.75;
+    }
+
+    main {
+      padding: 36px 40px 80px;
+      max-width: 980px;
+    }
+
+    section { margin-bottom: 52px; scroll-margin-top: 24px; }
+    h1 { font-size: clamp(28px, 4vw, 42px); line-height: 1.15; letter-spacing: -0.8px; margin: 0 0 14px; }
+    h2 { font-size: 26px; letter-spacing: -0.4px; margin: 0 0 12px; border-bottom: 1px solid var(--divider); padding-bottom: 10px; }
+    h3 { font-size: 18px; margin: 18px 0 8px; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    p strong, li strong { color: var(--text); }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+    }
+    .badge.green { background: var(--green-soft); color: var(--green); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
+    .badge.amber { background: var(--amber-soft); color: var(--amber); border-color: color-mix(in srgb, var(--amber) 30%, transparent); }
+    .badge.red { background: var(--red-soft); color: var(--red); border-color: color-mix(in srgb, var(--red) 30%, transparent); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+
+    .analogy {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 14px 14px 0;
+      padding: 12px 16px;
+      margin: 14px 0;
+      font-size: 14.5px;
+      color: var(--text);
+    }
+
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--divider);
+      vertical-align: top;
+    }
+    th { color: var(--text); font-weight: 600; background: var(--surface-alt); }
+    td { color: var(--muted); }
+
+    /* Interactive OTP Lab */
+    .otp-lab-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 18px;
+      border-radius: 16px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .otp-display {
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: 5px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+      color: var(--text);
+      font: inherit;
+      font-size: 14px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: linear-gradient(90deg, var(--accent-strong), var(--accent-end));
+      color: #ffffff;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .byte-grid { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+    .byte {
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-size: 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .byte.extract {
+      background: var(--green-soft);
+      border-color: var(--green);
+      color: var(--green);
+      font-weight: 700;
+    }
+    .byte.offset {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .step-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--divider);
+      margin-bottom: 10px;
+      font-size: 13.5px;
+    }
+    .step-box .num {
+      display: inline-grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent-strong);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      margin-right: 8px;
+    }
+
+    /* URI anatomy colors */
+    .uri-bar {
+      font-size: 14px;
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      word-break: break-all;
+      line-height: 1.9;
+    }
+    .u-scheme { color: #60a5fa; font-weight: 700; }
+    .u-type { color: #34d399; font-weight: 700; }
+    .u-label { color: #fbbf24; font-weight: 700; }
+    .u-secret { color: #f87171; font-weight: 700; }
+    .u-params { color: #c084fc; font-weight: 700; }
+    .u-ignore { color: #94a3b8; text-decoration: line-through; }
+
+    /* Key hierarchy flow */
+    .flow-col { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 16px 0; }
+    .flow-box {
+      width: 100%;
+      max-width: 560px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .flow-arrow { color: var(--accent); font-size: 18px; font-weight: 700; }
+
+    .glossary-search { margin-bottom: 14px; }
+    .term-card h4 { margin: 0 0 4px; color: var(--accent); font-size: 15px; }
+    .term-card p { margin: 0; font-size: 13.5px; }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { position: relative; height: auto; border-right: none; border-bottom: 1px solid var(--divider); }
+      main { padding: 24px 18px 60px; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .otp-display { font-size: 32px; letter-spacing: 3px; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2L19 5V11C19 16.1 15.9 20.1 12 21.8C8.1 20.1 5 16.1 5 11V5L12 2Z" fill="#f8fafc"/>
+          <path d="M12 7A5 5 0 1 0 17 12" stroke="#0b1e4a" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="12" cy="11.2" r="1.6" fill="#0b1e4a"/>
+          <path d="M11.3 12.2H12.7L13.1 15.4H10.9L11.3 12.2Z" fill="#0b1e4a"/>
+        </svg>
+      </div>
+      <div class="brand-name">Secure<span>Auth</span></div>
+    </div>
+
+    <button class="theme-btn" id="themeToggle" type="button">Switch to Light Mode</button>
+
+    <nav id="toc">
+      <div class="nav-group">Start Here</div>
+      <a href="#overview">1. Big Picture (3 Planes)</a>
+      <a href="#tech-stack">2. Technologies Used</a>
+      <div class="nav-group">OTP Math &amp; Logic</div>
+      <a href="#playground">3. Live OTP Calculator</a>
+      <a href="#base32">4. Base32 Decoding</a>
+      <a href="#hotp-totp">5. HOTP vs TOTP Formula</a>
+      <a href="#uri">6. QR Code &amp; otpauth://</a>
+      <a href="#migration">7. Google Auth Migration</a>
+      <div class="nav-group">Security &amp; Crypto</div>
+      <a href="#encryption">8. How Secrets Are Locked</a>
+      <a href="#backup">9. Argon2id .sabak Backup</a>
+      <a href="#push">10. Future Push &amp; Number Match</a>
+      <div class="nav-group">Architecture &amp; Rules</div>
+      <a href="#adrs">11. All 7 ADRs Explained</a>
+      <a href="#rules">12. 14 Non-Negotiable Rules</a>
+      <a href="#glossary">13. Plain-English Glossary</a>
+    </nav>
+  </aside>
+
+  <main>
+    <!-- 1. OVERVIEW -->
+    <section id="overview">
+      <span class="badge">Offline Reference Guide • v0.6.0</span>
+      <h1 style="margin-top: 12px;">How SecureAuth Works — From Scratch</h1>
+      <p>
+        This single HTML page explains <strong>every technology, formula, encryption layer, and architecture decision (ADR)</strong> used inside SecureAuth in plain English — even if you are brand new to cryptography or mobile security.
+        It runs <strong>100% offline</strong> inside your browser with zero external scripts or network calls.
+      </p>
+
+      <div class="analogy">
+        <strong>One-sentence summary:</strong> Your phone and a website (like GitHub or Google) both share the same secret key once when you scan a QR code. After that, <strong>both sides independently do the exact same math using the current time</strong> — so they arrive at the same 6-digit code with zero internet needed!
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <span class="badge green">Plane 1 • Built Now (Offline)</span>
+          <h3>Universal OTP</h3>
+          <p>Standard <strong>TOTP / HOTP</strong> codes for Google, GitHub, AWS, Discord, banks, etc. Lives 100% on your phone inside SQLCipher. Zero backend needed. Compiled Android APK has <strong>no INTERNET permission</strong>.</p>
+        </div>
+        <div class="card">
+          <span class="badge amber">Plane 2 • Local Done / Cloud Planned</span>
+          <h3>E2EE Backup</h3>
+          <p><strong>OFF by default.</strong> Today you can export an encrypted local <code>.sabak</code> file (Argon2id + AES-256-GCM). Optional cloud sync (Phase 5) will only ever store unreadable ciphertext.</p>
+        </div>
+        <div class="card">
+          <span class="badge">Plane 3 • Planned (Phases 6–7)</span>
+          <h3>Push Auth + Number Match</h3>
+          <p>For apps that <strong>explicitly integrate</strong> SecureAuth's backend. Phone signs login challenges with a hardware-backed private key (<code>ES256</code>) after biometric check + typing the matching number.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. TECH STACK -->
+    <section id="tech-stack">
+      <h2>2. Technologies We Used (and Why)</h2>
+      <table>
+        <thead>
+          <tr><th>Layer / Tool</th><th>Status</th><th>Plain-English Role</th><th>Why We Chose It</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Kotlin + Jetpack Compose</strong></td><td><span class="badge green">Built</span></td><td>Native Android app language &amp; modern UI toolkit</td><td>Direct access to hardware security (StrongBox, BiometricPrompt), smooth 60fps animations, zero cross-platform bridge exposure.</td></tr>
+          <tr><td><strong>Swift + SwiftUI (SwiftPM)</strong></td><td><span class="badge amber">Mirrored</span></td><td>Native iOS app modules &amp; UI</td><td>Same zero-bridge security model for Keychain &amp; Secure Enclave. Needs macOS/Xcode to compile &amp; run XCTest.</td></tr>
+          <tr><td><strong>CameraX + ZXing Core</strong></td><td><span class="badge green">Built</span></td><td>Live camera QR code scanner</td><td>Pure-Java offline barcode reader — zero Google Play Services tracking, zero cloud image upload.</td></tr>
+          <tr><td><strong>SQLCipher (Android)</strong></td><td><span class="badge green">Built</span></td><td>Encrypted SQLite database</td><td>Encrypts the <em>entire</em> database file (including issuer names, usernames, categories, and history) so nobody reading raw disk sees anything.</td></tr>
+          <tr><td><strong>Android Keystore / StrongBox</strong></td><td><span class="badge green">Built</span></td><td>Hardware key vault inside phone chip</td><td>Wraps our random 256-bit vault key (DEK) so even root/malware cannot easily extract the wrapping key. Reports honestly if only software-backed.</td></tr>
+          <tr><td><strong>HKDF-SHA256</strong> (RFC 5869)</td><td><span class="badge green">Built</span></td><td>Key splitter / deriver</td><td>Safely derives separate keys for DB encryption, per-row secret wrapping, and dedupe fingerprints from one master DEK.</td></tr>
+          <tr><td><strong>AES-256-GCM</strong> (NIST 800-38D)</td><td><span class="badge green">Built</span></td><td>Authenticated encryption</td><td>Locks secrets AND detects tampering. Flipping even 1 bit breaks decryption immediately.</td></tr>
+          <tr><td><strong>Argon2id</strong> (RFC 9106)</td><td><span class="badge green">Built</span></td><td>Memory-hard password stretcher</td><td>Turns your backup passphrase into a 256-bit key using <strong>64 MiB RAM + 3 passes</strong> so hackers with GPUs are massively slowed down.</td></tr>
+          <tr><td><strong>BiometricPrompt</strong></td><td><span class="badge green">Built</span></td><td>Fingerprint / Face / PIN gate</td><td>Locks the app on open and after background auto-lock timeouts (<code>0s / 30s / 1m / 5m</code>).</td></tr>
+          <tr><td><strong>R8 / ProGuard</strong></td><td><span class="badge green">Built</span></td><td>Code shrinker &amp; optimizer</td><td>Shrank release DEX bytecode by <strong>93%</strong> (<code>19.2 MiB → 1.34 MiB</code>) while keeping SQLCipher &amp; Argon2id classes safe.</td></tr>
+          <tr><td><strong>NestJS + TypeScript + Drizzle + PostgreSQL RLS + Redis</strong></td><td><span class="badge">Phase 6</span></td><td>Real-time Push Auth backend</td><td>Database-enforced tenant isolation (<code>FORCE ROW LEVEL SECURITY</code>), ACID single-use challenges, fast rate limiting.</td></tr>
+          <tr><td><strong>FCM / APNs + ECDSA P-256 (ES256)</strong></td><td><span class="badge">Phase 7</span></td><td>Push wake-up &amp; phone signatures</td><td>Push only wakes the app; phone signs the challenge + matching number with its hardware private key.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 3. LIVE INTERACTIVE PLAYGROUND -->
+    <section id="playground">
+      <h2>3. Live Interactive OTP Calculator (Real Math in Your Browser!)</h2>
+      <p>
+        This uses your browser's built-in <strong>Web Crypto API</strong> (<code>crypto.subtle</code>) to perform the <strong>exact same RFC 4226 / RFC 6238 math</strong> as our Kotlin and Swift engines.
+        Change any value below and watch every byte update live!
+      </p>
+
+      <div class="card">
+        <div class="otp-lab-top">
+          <div>
+            <div style="font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em;" id="labModeLabel">Live TOTP Code</div>
+            <div class="otp-display mono" id="labCode">--- ---</div>
+            <div style="font-size: 13px; color: var(--muted);" id="labMeta">Step T = ...</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:14px;">
+            <svg width="72" height="72" viewBox="0 0 72 72" id="labRingWrap">
+              <circle cx="36" cy="36" r="30" fill="none" stroke="var(--surface)" stroke-width="6"></circle>
+              <circle id="labArc" cx="36" cy="36" r="30" fill="none" stroke="var(--accent)" stroke-width="6"
+                stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="0" transform="rotate(-90 36 36)"></circle>
+              <text id="labSec" x="36" y="42" text-anchor="middle" font-size="18" font-weight="700" fill="var(--text)">30</text>
+            </svg>
+            <button class="btn" type="button" id="hotpNextBtn" style="display:none;">Next HOTP (+1)</button>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div>
+            <label for="labType">Type</label>
+            <select id="labType">
+              <option value="TOTP">TOTP (Time-based, RFC 6238)</option>
+              <option value="HOTP">HOTP (Counter-based, RFC 4226)</option>
+            </select>
+          </div>
+          <div>
+            <label for="labAlgo">Algorithm (HMAC)</label>
+            <select id="labAlgo">
+              <option value="SHA-1">HMAC-SHA1 (default)</option>
+              <option value="SHA-256">HMAC-SHA256</option>
+              <option value="SHA-512">HMAC-SHA512</option>
+            </select>
+          </div>
+          <div>
+            <label for="labDigits">Digits</label>
+            <select id="labDigits">
+              <option value="6">6 digits</option>
+              <option value="8">8 digits</option>
+            </select>
+          </div>
+          <div id="periodWrap">
+            <label for="labPeriod">Period (seconds)</label>
+            <select id="labPeriod">
+              <option value="30">30s (standard)</option>
+              <option value="15">15s (custom)</option>
+              <option value="60">60s (custom)</option>
+            </select>
+          </div>
+          <div id="counterWrap" style="display:none;">
+            <label for="labCounter">Counter (C)</label>
+            <input id="labCounter" type="number" min="0" value="0" />
+          </div>
+        </div>
+
+        <div style="margin-bottom: 14px;">
+          <label for="labSecret">Base32 Secret Key (default is the official RFC test secret <code>"12345678901234567890"</code>)</label>
+          <input id="labSecret" class="mono" type="text" value="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" />
+        </div>
+
+        <div id="labError" style="color: var(--red); font-weight: 600; font-size: 13px; margin-bottom: 10px;"></div>
+
+        <h3>Step-by-Step Live Calculation Trace</h3>
+        <div id="labTrace"></div>
+
+        <div style="margin-top: 14px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <button class="btn secondary" type="button" id="verifyRfcBtn">Run Official RFC 4226 &amp; RFC 6238 Verification</button>
+          <span id="rfcResult" style="font-size: 13px; font-weight: 600;"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. BASE32 -->
+    <section id="base32">
+      <h2>4. Base32 Decoding (Why Secrets Look Like <code>JBSWY3DP...</code>)</h2>
+      <p>
+        Computers use binary bytes (0–255), which are ugly to print or type. <strong>Base32 (RFC 4648)</strong> encodes binary data using only <strong>32 human-friendly characters</strong>:
+        <code>A–Z</code> (26 letters) and <code>2–7</code> (6 digits). Notice <strong><code>0, 1, 8, 9</code> are excluded</strong> so nobody confuses <code>O</code> with <code>0</code> or <code>I</code> with <code>1</code>!
+      </p>
+      <div class="card">
+        <h3>How 5-bit characters turn into 8-bit bytes</h3>
+        <p>Every Base32 character carries <strong>5 bits</strong>. Five chars × 5 bits = 25 bits → that gives 3 full bytes (24 bits) with 1 bit left over. Eight chars × 5 bits = 40 bits = <strong>exactly 5 bytes</strong>.</p>
+        <pre>Example: 'G' (6 = 00110)  'E' (4 = 00100)  'Z' (25 = 11001)  'D' (3 = 00011) ...
+Concatenate bits:  00110 001 00110010 0011...
+Slice into 8 bits: 00110001 (0x31 = '1')   00110010 (0x32 = '2') ...</pre>
+        <p style="margin-bottom:0;"><strong>Our strict checks (<code>Base32Codec</code>):</strong> ignores spaces &amp; hyphens, handles lowercase, tolerates missing trailing <code>=</code>, rejects invalid chars, verifies zero unused padding bits, and enforces <strong>10–128 bytes</strong> (80–1,024 bits; RFC 4226 §4 minimum is 80 bits).</p>
+      </div>
+    </section>
+
+    <!-- 5. HOTP VS TOTP -->
+    <section id="hotp-totp">
+      <h2>5. HOTP vs TOTP — Exact Comparison &amp; Math</h2>
+      <div class="grid-2">
+        <div class="card">
+          <span class="badge green">RFC 4226</span>
+          <h3>HOTP (Counter-Based)</h3>
+          <p><strong>Formula:</strong> <code>HOTP(K, C) = Truncate(HMAC-H(K, C)) mod 10^d</code></p>
+          <ul>
+            <li><code>K</code> = secret key bytes (from Base32).</li>
+            <li><code>C</code> = <strong>64-bit big-endian counter</strong> (0, 1, 2, 3...).</li>
+            <li>Advances <strong>only when you tap Next</strong> — never on a timer.</li>
+            <li>SecureAuth saves <code>C + 1</code> to SQLCipher <strong>before</strong> showing the code so crashes never reuse an old code.</li>
+            <li><strong>Resync:</strong> If the phone falls behind the server (e.g., restored old backup), Account Details lets you manually <em>fast-forward</em> <code>C</code> (never rewind silently).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="badge">RFC 6238</span>
+          <h3>TOTP (Time-Based)</h3>
+          <p><strong>Formula:</strong> <code>TOTP(K, t) = HOTP(K, floor(t / X))</code></p>
+          <ul>
+            <li>Simply plugs a <strong>time step <code>T</code></strong> into HOTP!</li>
+            <li><code>t</code> = current Unix epoch time in seconds (UTC, since Jan 1, 1970).</li>
+            <li><code>X</code> = period in seconds (<strong>default is strictly 30s</strong>; custom <code>15–120s</code> only when provided by the QR code/user).</li>
+            <li>Every 30 seconds, <code>floor(t / 30)</code> bumps by 1 → brand new HMAC → brand new 6 or 8-digit code!</li>
+            <li><strong>Clock note:</strong> Because it depends on UTC time, if your phone's clock is off by >1 minute, codes won't match.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Why "Dynamic Truncation" (RFC 4226 §5.3)?</h3>
+        <p>HMAC-SHA1 outputs <strong>20 bytes</strong> (160 bits) — way too big to type! Instead of always grabbing the first 4 bytes, RFC 4226 picks the starting spot <em>randomly from the digest itself</em>:</p>
+        <ol>
+          <li>Take the <strong>last byte</strong> of the HMAC digest and mask its bottom 4 bits: <code>offset = digest[last] &amp; 0x0F</code> (gives a number from <code>0</code> to <code>15</code>).</li>
+          <li>Grab <strong>4 bytes</strong> starting at <code>offset</code>: <code>digest[offset .. offset+3]</code>.</li>
+          <li><strong>Mask the very top bit to 0</strong> (<code>&amp; 0x7FFFFFFF</code>) so signed 32-bit computers (Java/Kotlin) and unsigned computers (Swift/C/JS) never disagree about negative numbers!</li>
+          <li>Take <code>mod 1,000,000</code> (for 6 digits) or <code>mod 100,000,000</code> (for 8 digits), and left-pad with zeros (e.g. <code>042190</code>).</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 6. URI ANATOMY -->
+    <section id="uri">
+      <h2>6. What Is Inside a QR Code? (<code>otpauth://</code> Anatomy)</h2>
+      <p>A QR code is just plain text encoded visually! When SecureAuth scans one offline with CameraX + ZXing, it sees a URI like this:</p>
+      <div class="uri-bar mono">
+        <span class="u-scheme">otpauth://</span><span class="u-type">totp</span>/<span class="u-label">GitHub:alice@example.com</span>?<span class="u-secret">secret=GEZDGNBVGY3TQOJQ</span>&amp;<span class="u-params">issuer=GitHub&amp;algorithm=SHA1&amp;digits=6&amp;period=30</span>&amp;<span class="u-ignore">image=https://tracker.evil/logo.png</span>
+      </div>
+      <div class="grid-3" style="margin-top: 14px;">
+        <div class="card"><h3><span style="color:#60a5fa;">Scheme</span> &amp; <span style="color:#34d399;">Type</span></h3><p>Must be <code>otpauth://</code> (blocks <code>https://</code> &amp; proprietary <code>steam://</code>). Type must be <code>totp</code> or <code>hotp</code>.</p></div>
+        <div class="card"><h3><span style="color:#fbbf24;">Label</span> &amp; <span style="color:#f87171;">Secret</span></h3><p>Split on the <strong>first colon only</strong>. Secret is decoded via Base32, validated (10–128 B), and wiped after saving. Errors never echo the secret!</p></div>
+        <div class="card"><h3><span style="color:#c084fc;">Params</span> &amp; <span style="color:#94a3b8;">Ignored</span></h3><p>Supports <code>SHA1/SHA256/SHA512</code>, <code>6/8</code> digits, <code>15–120s</code> period. <strong><code>image=</code> is ALWAYS ignored</strong> so servers cannot track which apps you use.</p></div>
+      </div>
+    </section>
+
+    <!-- 7. MIGRATION -->
+    <section id="migration">
+      <h2>7. Google Authenticator Migration (<code>otpauth-migration://</code>)</h2>
+      <p>When exporting from Google Authenticator, it packs multiple accounts into a binary <strong>Protocol Buffer (protobuf)</strong> inside <code>otpauth-migration://offline?data=BASE64...</code>. Sometimes it splits large exports across multiple QR frames.</p>
+      <div class="card">
+        <p><strong>SecureAuth supports Import-Only with strict safety caps:</strong></p>
+        <ul>
+          <li>Max URI length: <strong>4,096 chars</strong> • Max decoded protobuf: <strong>8,192 bytes</strong>.</li>
+          <li>Max <strong>20 accounts per frame</strong> • Max <strong>20 frames per batch</strong>.</li>
+          <li>Rejects truncated/overflowing varints, bad wire types, <strong>MD5</strong>, duplicate frames, or mixed <code>batch_id</code>.</li>
+          <li>Deduplicates accounts using <strong>constant-time byte comparison</strong> (prevents timing leaks).</li>
+          <li><strong>Wipes every temporary protobuf and secret byte buffer</strong> immediately on finish or error.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 8. ENCRYPTION HIERARCHY -->
+    <section id="encryption">
+      <h2>8. How Your Secrets Are Locked Locally (Double-Layer Vault)</h2>
+      <div class="analogy">
+        <strong>Think of a bank:</strong> Your secret code is sealed inside a <strong>tamper-evident envelope</strong> (Layer 2: per-row AES-256-GCM), placed inside a <strong>locked steel safe</strong> (Layer 1: SQLCipher full-DB encryption), and the master key to the safe is locked inside a <strong>separate hardware chip</strong> inside your phone (Android Keystore / StrongBox or iOS Secure Enclave)!
+      </div>
+
+      <div class="flow-col">
+        <div class="flow-box"><strong>Hardware Security Chip</strong><br><small style="color:var(--muted);">Android Keystore (StrongBox preferred → TEE → honest Software fallback)</small></div>
+        <div class="flow-arrow">↓ wraps / unwraps</div>
+        <div class="flow-box"><strong>Random 256-bit Master Vault Key (<code>DEK</code>)</strong><br><small style="color:var(--muted);">Generated via <code>SecureRandom</code> CSPRNG; wiped from RAM when closed</small></div>
+        <div class="flow-arrow">↓ HKDF-SHA256 splits into 3 domain-separated keys</div>
+        <div class="grid-3" style="width:100%; max-width:740px;">
+          <div class="card" style="text-align:center; margin:0;">
+            <strong><code>local-db</code> Key</strong>
+            <p style="font-size:13px; margin:6px 0 0;">Locks the entire <strong>SQLCipher</strong> file (even issuer names &amp; history are unreadable on disk).</p>
+          </div>
+          <div class="card" style="text-align:center; margin:0;">
+            <strong><code>otp-record</code> Key</strong>
+            <p style="font-size:13px; margin:6px 0 0;"><strong>AES-256-GCM</strong> per row with fresh 96-bit nonce + AAD (<code>id|type|created_at</code>). Prevents silent row-swapping!</p>
+          </div>
+          <div class="card" style="text-align:center; margin:0;">
+            <strong><code>dedupe-fp</code> Key</strong>
+            <p style="font-size:13px; margin:6px 0 0;"><strong>Keyed HMAC-SHA256</strong> fingerprint to catch duplicate QR scans without exposing raw hashes.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Why AES-256-GCM + Nonce + AAD?</h3>
+        <ul>
+          <li><strong>Nonce (96-bit random number used once):</strong> Ensures encrypting the same secret twice produces completely different ciphertext.</li>
+          <li><strong>GCM Auth Tag (128-bit):</strong> A mathematical wax seal. Flip even 1 bit in storage → decryption throws <code>AEADBadTagException</code> and refuses to show garbage.</li>
+          <li><strong>AAD (Additional Authenticated Data):</strong> Binds the ciphertext to its exact row ID &amp; creation timestamp. If an attacker copies row A's secret blob into row B → tag check fails!</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 9. ARGON2ID BACKUP -->
+    <section id="backup">
+      <h2>9. Encrypted <code>.sabak</code> Backup (Argon2id + AES-256-GCM)</h2>
+      <p>People often pick passphrases that are easier to guess than random 256-bit keys. <strong>Argon2id (RFC 9106)</strong> fixes that by forcing any computer guessing your passphrase to burn <strong>64 MiB of RAM × 3 passes</strong> per attempt — making GPU cracking dramatically slower.</p>
+      <div class="card">
+        <pre>{
+  "format": "secureauth-backup",
+  "version": 1,
+  "kdf": "argon2id",
+  "m_kib": 65536, "t": 3, "p": 1,
+  "salt_b64": "&lt;16 fresh CSPRNG bytes&gt;",
+  "cipher": "AES-256-GCM",
+  "nonce_b64": "&lt;12 fresh CSPRNG bytes&gt;",
+  "ciphertext_b64": "&lt;encrypted accounts + 16-byte GCM tag&gt;"
+}</pre>
+        <p style="margin-bottom:0;">
+          <strong>Header tamper protection:</strong> Every metadata field (<code>format</code>, <code>version</code>, <code>kdf</code>, <code>m_kib</code>, <code>t</code>, <code>p</code>, <code>salt</code>) is fed into AES-GCM as <strong>AAD</strong> — so an attacker cannot secretly downgrade KDF parameters without breaking decryption!
+          Runs on <code>Dispatchers.IO</code> (background thread) so the UI never freezes.
+        </p>
+      </div>
+    </section>
+
+    <!-- 10. PUSH AUTH -->
+    <section id="push">
+      <h2>10. Real-Time Push Auth &amp; Number Matching (Planned Phases 6–7)</h2>
+      <p>Only works for apps that <strong>explicitly integrate</strong> SecureAuth's backend (never silently claims to support Google/Microsoft/GitHub proprietary push!). Here is why our design stops <strong>MFA fatigue / push bombing</strong> and fake notifications:</p>
+      <div class="card">
+        <ol>
+          <li><strong>Website asks SecureAuth backend</strong> to create a short-lived challenge (<code>TTL = 60s</code>, 256-bit random <code>nonce</code>, random 2-digit <code>match_number</code>).</li>
+          <li><strong>Website displays <code>match_number</code></strong> (e.g. <strong><code>47</code></strong>) to the user's browser.</li>
+          <li><strong>FCM / APNs sends ONLY an opaque wake-up ping</strong> (<code>{ cid: "uuid" }</code>). <strong>ZERO approval button and ZERO <code>match_number</code> in the push!</strong></li>
+          <li>User opens SecureAuth → fetches login context over TLS 1.3 (app name, browser, coarse IP/city). <em>Server STILL omits <code>match_number</code>!</em></li>
+          <li>User <strong>types <code>47</code></strong> from the genuine login screen + unlocks biometrics → phone hardware chip signs a canonical message binding <strong><code>tenant_id + app_id + challenge_id + nonce + match_number + decision + timestamp</code></strong> using <strong>ECDSA P-256 (<code>ES256</code>)</strong>.</li>
+          <li>Backend atomically checks signature, constant-time matches <code>47</code>, transitions <code>PENDING → APPROVED</code> <strong>exactly once</strong> (blocks replay!), writes hash-chained audit log, and fires an <strong>HMAC-SHA256 signed webhook</strong> back to the website.</li>
+        </ol>
+        <p style="margin-bottom:0;"><strong>Signature Encoding Note (ADR-004):</strong> Android/iOS produce <em>ASN.1 DER</em> ECDSA signatures, while JWS/ES256 uses fixed 64-byte <em>IEEE P1363 (r || s)</em>. Phase 7 implements strict bidirectional conversion + cross-platform tests.</p>
+      </div>
+    </section>
+
+    <!-- 11. ADRS -->
+    <section id="adrs">
+      <h2>11. All 7 Approved ADRs (Architecture Decision Records)</h2>
+      <p>An <strong>ADR</strong> is a short permanent note explaining <em>what</em> major choice we made and <em>why</em> — so future engineers never accidentally break a core security assumption.</p>
+      <div class="grid-2">
+        <div class="card"><span class="badge">ADR-001</span><h3>Native Mobile (No Flutter/RN)</h3><p>Kotlin/Compose (Android) + Swift/SwiftUI (iOS). Gives direct access to StrongBox, Secure Enclave, BiometricPrompt, and future OS passkey provider extensions with zero JS/bridge exposure.</p></div>
+        <div class="card"><span class="badge">ADR-002</span><h3>NestJS + Postgres RLS + Drizzle + Redis</h3><p>Modular monolith backend with <strong>database-enforced Row-Level Security</strong> (<code>FORCE ROW LEVEL SECURITY</code>) so Tenant A can never read Tenant B even if app code has a bug.</p></div>
+        <div class="card"><span class="badge">ADR-003</span><h3>Argon2id Versioned E2EE Envelope</h3><p>Memory-hard Argon2id default + AES-256-GCM + unique salt + future Recovery Key slot. Extensible for PBKDF2-HMAC-SHA256 if a FIPS 140-3 module is ever required (never claims FIPS falsely).</p></div>
+        <div class="card"><span class="badge">ADR-004</span><h3>ECDSA P-256 (ES256) Push Signing</h3><p>Chosen because both Android StrongBox and Apple Secure Enclave support P-256 natively in hardware (unlike Ed25519). Includes strict DER ↔ P1363 conversion &amp; full context binding.</p></div>
+        <div class="card"><span class="badge green">ADR-005</span><h3>Compile-Time OTP / Network Isolation</h3><p><code>:core-network</code> is <strong>forbidden by Gradle &amp; SwiftPM</strong> from importing <code>:core-otp</code> or <code>:core-storage</code>. Enforces "never send TOTP secrets" by compiler error, not just promises.</p></div>
+        <div class="card"><span class="badge">ADR-006</span><h3>Isolated Backup Schema &amp; Audience</h3><p>Personal E2EE backups live in <code>backup_vault</code> with zero foreign keys to enterprise Push Auth tenants — an admin can never inspect or delete a user's personal backup.</p></div>
+        <div class="card"><span class="badge green">ADR-007</span><h3>Offline QR &amp; Zero Remote Favicons</h3><p>No cloud QR vision APIs and no remote favicon downloads — uses local initials/monograms so nobody learns which banks or apps you protect.</p></div>
+      </div>
+    </section>
+
+    <!-- 12. RULES -->
+    <section id="rules">
+      <h2>12. The 14 Non-Negotiable Engineering Rules</h2>
+      <div class="card">
+        <div class="grid-2" style="gap: 8px 24px;">
+          <ol style="margin:0; padding-left:20px; color:var(--muted);">
+            <li>Never store secrets in plaintext.</li>
+            <li>Never transmit ordinary TOTP secrets to our backend.</li>
+            <li>Never implement cryptographic primitives manually.</li>
+            <li>Never invent authentication protocols.</li>
+            <li>Never treat device IDs as authentication credentials.</li>
+            <li>Never treat push delivery as approval.</li>
+            <li>Never allow challenge replay.</li>
+          </ol>
+          <ol start="8" style="margin:0; padding-left:20px; color:var(--muted);">
+            <li>Never log credentials, OTPs, or private keys.</li>
+            <li>Never disable certificate validation.</li>
+            <li>Never claim certification without evidence.</li>
+            <li>Never compromise interoperability for proprietary features.</li>
+            <li>Never enable cloud backup by default.</li>
+            <li>Never silently replace existing architecture.</li>
+            <li>Document all security-sensitive decisions.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- 13. GLOSSARY -->
+    <section id="glossary">
+      <h2>13. Plain-English Glossary</h2>
+      <input class="glossary-search" id="glossarySearch" type="search" placeholder="Search terms (e.g., Nonce, StrongBox, RLS, AAL2, Argon2id, Replay)..." />
+      <div class="grid-2" id="glossaryGrid"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+  // Theme Toggle
+  const themeBtn = document.getElementById("themeToggle");
+  themeBtn.addEventListener("click", () => {
+    const html = document.documentElement;
+    const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    html.setAttribute("data-theme", next);
+    themeBtn.textContent = next === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode";
+  });
+
+  // Base32 Decoder (RFC 4648) matching SecureAuth Base32Codec rules
+  function decodeBase32(raw) {
+    const cleaned = (raw || "").replace(/[\s-]/g, "").replace(/=+$/g, "").toUpperCase();
+    if (!cleaned.length) throw new Error("Secret cannot be empty.");
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    let buffer = 0, bitsLeft = 0;
+    const out = [];
+    for (const ch of cleaned) {
+      const val = alphabet.indexOf(ch);
+      if (val === -1) throw new Error(`Invalid Base32 char "${ch}" (allowed: A–Z, 2–7).`);
+      buffer = (buffer << 5) | val;
+      bitsLeft += 5;
+      if (bitsLeft >= 8) {
+        bitsLeft -= 8;
+        out.push((buffer >>> bitsLeft) & 0xff);
+      }
+    }
+    return new Uint8Array(out);
+  }
+
+  function toHex(bytes) {
+    return Array.from(bytes).map(b => b.toString(16).padStart(2, "0")).join(" ");
+  }
+
+  function counterToBytes(counter) {
+    const buf = new ArrayBuffer(8);
+    const view = new DataView(buf);
+    const big = BigInt(Math.max(0, Math.floor(counter)));
+    view.setUint32(0, Number(big >> 32n), false);
+    view.setUint32(4, Number(big & 0xffffffffn), false);
+    return new Uint8Array(buf);
+  }
+
+  async function computeHotpTrace(secretBytes, counter, algo, digits) {
+    const msg = counterToBytes(counter);
+    const key = await crypto.subtle.importKey("raw", secretBytes, { name: "HMAC", hash: algo }, false, ["sign"]);
+    const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, msg));
+    const offset = sig[sig.length - 1] & 0x0f;
+    const binary =
+      ((sig[offset] & 0x7f) << 24) |
+      ((sig[offset + 1] & 0xff) << 16) |
+      ((sig[offset + 2] & 0xff) << 8) |
+      (sig[offset + 3] & 0xff);
+    const mod = digits === 8 ? 100000000 : 1000000;
+    const code = String(binary % mod).padStart(digits, "0");
+    return { msg, sig, offset, binary, mod, code };
+  }
+
+  function formatOtp(code) {
+    return code.length === 8 ? code.slice(0, 4) + " " + code.slice(4) : code.slice(0, 3) + " " + code.slice(3);
+  }
+
+  const els = {
+    type: document.getElementById("labType"),
+    algo: document.getElementById("labAlgo"),
+    digits: document.getElementById("labDigits"),
+    period: document.getElementById("labPeriod"),
+    counter: document.getElementById("labCounter"),
+    secret: document.getElementById("labSecret"),
+    code: document.getElementById("labCode"),
+    meta: document.getElementById("labMeta"),
+    modeLabel: document.getElementById("labModeLabel"),
+    arc: document.getElementById("labArc"),
+    sec: document.getElementById("labSec"),
+    ringWrap: document.getElementById("labRingWrap"),
+    nextBtn: document.getElementById("hotpNextBtn"),
+    periodWrap: document.getElementById("periodWrap"),
+    counterWrap: document.getElementById("counterWrap"),
+    err: document.getElementById("labError"),
+    trace: document.getElementById("labTrace"),
+  };
+
+  let lastTraceKey = "";
+  async function updateLab() {
+    const isTotp = els.type.value === "TOTP";
+    els.periodWrap.style.display = isTotp ? "" : "none";
+    els.counterWrap.style.display = isTotp ? "none" : "";
+    els.ringWrap.style.display = isTotp ? "" : "none";
+    els.nextBtn.style.display = isTotp ? "none" : "";
+    els.modeLabel.textContent = isTotp ? "Live TOTP Code" : "HOTP Code (Manual Counter)";
+
+    const nowMs = Date.now();
+    const nowSec = Math.floor(nowMs / 1000);
+    const period = Number(els.period.value);
+    const digits = Number(els.digits.value);
+    const algo = els.algo.value;
+    const step = isTotp ? Math.floor(nowSec / period) : Math.max(0, Number(els.counter.value) || 0);
+
+    if (isTotp) {
+      const periodMs = period * 1000;
+      const remMs = periodMs - (nowMs % periodMs);
+      const remSec = Math.ceil(remMs / 1000);
+      const circ = 2 * Math.PI * 30;
+      els.arc.setAttribute("stroke-dasharray", String(circ));
+      els.arc.setAttribute("stroke-dashoffset", String(circ * (1 - remMs / periodMs)));
+      const color = remSec <= 5 ? "var(--red)" : remSec <= 10 ? "var(--amber)" : "var(--accent)";
+      els.arc.setAttribute("stroke", color);
+      els.sec.setAttribute("fill", color);
+      els.sec.textContent = String(remSec);
+    }
+
+    const traceKey = `${els.type.value}|${algo}|${digits}|${step}|${els.secret.value}`;
+    if (traceKey === lastTraceKey) return;
+    lastTraceKey = traceKey;
+
+    try {
+      const secretBytes = decodeBase32(els.secret.value);
+      els.err.textContent = secretBytes.length < 10 ? "Note: Shorter than RFC 4226 10-byte (80-bit) minimum." : "";
+      const tr = await computeHotpTrace(secretBytes, step, algo, digits);
+      els.code.textContent = formatOtp(tr.code);
+      els.meta.textContent = isTotp
+        ? `Unix Time = ${nowSec}s  |  Step T = floor(${nowSec} / ${period}) = ${step}`
+        : `HOTP Counter C = ${step}`;
+
+      const byteHtml = Array.from(tr.sig).map((b, i) => {
+        const cls = i >= tr.offset && i < tr.offset + 4 ? "byte extract" : i === tr.sig.length - 1 ? "byte offset" : "byte";
+        return `<span class="${cls}" title="byte[${i}]">${b.toString(16).padStart(2, "0")}</span>`;
+      }).join("");
+
+      els.trace.innerHTML = `
+        <div class="step-box"><span class="num">1</span><strong>Base32 → Secret Bytes (${secretBytes.length} bytes):</strong><br><span class="mono">${toHex(secretBytes)}</span></div>
+        <div class="step-box"><span class="num">2</span><strong>${isTotp ? "Time Step T" : "Counter C"} = ${step} → 8-byte Big-Endian:</strong><br><span class="mono">${toHex(tr.msg)}</span></div>
+        <div class="step-box"><span class="num">3</span><strong>HMAC-${algo} Digest (${tr.sig.length} bytes)</strong> — <span style="color:var(--accent);">blue = last byte (offset)</span>, <span style="color:var(--green);">green = 4 extracted bytes</span>:<div class="byte-grid mono">${byteHtml}</div></div>
+        <div class="step-box"><span class="num">4</span><strong>Dynamic Truncation:</strong> <code>offset = 0x${tr.sig[tr.sig.length - 1].toString(16).padStart(2, "0")} &amp; 0x0F = ${tr.offset}</code> → 31-bit masked int = <code class="mono">${tr.binary}</code> (<code>0x${tr.binary.toString(16)}</code>)</div>
+        <div class="step-box"><span class="num">5</span><strong>Final OTP:</strong> <code>${tr.binary} % ${tr.mod.toLocaleString()} = </code><strong class="mono" style="color:var(--accent); font-size:15px;">${tr.code}</strong></div>
+      `;
+    } catch (e) {
+      els.code.textContent = "--- ---";
+      els.err.textContent = e.message;
+      els.trace.innerHTML = "";
+    }
+  }
+
+  ["change", "input"].forEach(ev => {
+    [els.type, els.algo, els.digits, els.period, els.counter, els.secret].forEach(el => {
+      el.addEventListener(ev, () => { lastTraceKey = ""; updateLab(); });
+    });
+  });
+  els.nextBtn.addEventListener("click", () => {
+    els.counter.value = String((Number(els.counter.value) || 0) + 1);
+    lastTraceKey = "";
+    updateLab();
+  });
+  updateLab();
+  setInterval(updateLab, 50);
+
+  // Official RFC 4226 & RFC 6238 Self-Test
+  document.getElementById("verifyRfcBtn").addEventListener("click", async () => {
+    const out = document.getElementById("rfcResult");
+    const enc = new TextEncoder();
+    const k20 = enc.encode("12345678901234567890");
+    const k32 = enc.encode("12345678901234567890123456789012");
+    const k64 = enc.encode("1234567890123456789012345678901234567890123456789012345678901234");
+    const r4226 = ["755224","287082","359152","969429","338314","254676","287922","162583","399871","520489"];
+    for (let c = 0; c < r4226.length; c++) {
+      const tr = await computeHotpTrace(k20, c, "SHA-1", 6);
+      if (tr.code !== r4226[c]) { out.style.color = "var(--red)"; out.textContent = `FAIL RFC 4226 c=${c}`; return; }
+    }
+    const r6238 = [
+      [59, "SHA-1", k20, "94287082"], [59, "SHA-256", k32, "46119246"], [59, "SHA-512", k64, "90693936"],
+      [1234567890, "SHA-1", k20, "89005924"], [1234567890, "SHA-256", k32, "91819424"], [1234567890, "SHA-512", k64, "93441116"],
+      [20000000000, "SHA-1", k20, "65353130"], [20000000000, "SHA-256", k32, "77737706"], [20000000000, "SHA-512", k64, "47863826"],
+    ];
+    for (const [ts, alg, key, exp] of r6238) {
+      const tr = await computeHotpTrace(key, Math.floor(ts / 30), alg, 8);
+      if (tr.code !== exp) { out.style.color = "var(--red)"; out.textContent = `FAIL RFC 6238 t=${ts} ${alg}`; return; }
+    }
+    out.style.color = "var(--green)";
+    out.textContent = "PASS: 10/10 RFC 4226 HOTP + 9/9 spot-checked RFC 6238 TOTP vectors match!";
+  });
+
+  // Searchable Glossary
+  const glossary = [
+    ["CSPRNG", "Cryptographically Secure Pseudo-Random Number Generator (e.g. Android SecureRandom, iOS SecRandomCopyBytes). Generates unpredictable keys & nonces — unlike Math.random()."],
+    ["HMAC", "Hash-based Message Authentication Code. Combines a secret key + message inside SHA-1/256/512 to produce a digest only someone with the key can compute."],
+    ["AEAD (AES-256-GCM)", "Authenticated Encryption with Associated Data. Encrypts data AND checks integrity so tampered or swapped blobs fail immediately."],
+    ["Nonce", "Number used ONCE. A fresh random 12-byte value passed to AES-GCM every time you encrypt so identical secrets never look alike."],
+    ["AAD", "Additional Authenticated Data. Metadata (like row ID or backup header) that isn't hidden, but IS protected by the GCM tamper-proof seal."],
+    ["KDF (HKDF / Argon2id)", "Key Derivation Function. HKDF stretches/splits strong keys cleanly; Argon2id slows down password brute-forcing using 64 MiB of RAM."],
+    ["StrongBox / Secure Enclave", "A dedicated tamper-resistant security chip inside your phone that keeps private keys locked away from the main OS."],
+    ["TEE", "Trusted Execution Environment — an isolated secure mode on the main CPU. Stronger than software, slightly less isolated than StrongBox."],
+    ["Software Fallback", "Keys encrypted by the OS without dedicated secure hardware. We always label this honestly and never pretend it equals StrongBox."],
+    ["RLS (Row-Level Security)", "PostgreSQL rule enforced by the database engine itself so Tenant A can never see Tenant B's rows, even if app code has a bug."],
+    ["Replay Attack", "Capturing a valid old code or approval signature and sending it again. Stopped by single-use challenges, nonces, and TTL expiry."],
+    ["MFA Fatigue / Push Bombing", "Spamming login push alerts hoping a tired user blindly hits Approve. Stopped by mandatory Number Matching + strict rate limits."],
+    ["Phishing-Resistant", "Cryptographic origin binding (like Passkeys/WebAuthn) so fake lookalike websites get zero usable credentials. Standard TOTP is NOT phishing-resistant."],
+    ["AAL2 vs AAL3 (NIST 800-63B-4)", "Assurance levels. Software TOTP caps at AAL2; syncable passkeys cannot be used at AAL3 (which requires non-exportable hardware-bound keys)."],
+    ["Zero-Knowledge", "Server stores only encrypted blobs — even SecureAuth engineers cannot read your backup secrets without your passphrase or Recovery Key."],
+    ["DER vs IEEE P1363", "Two encodings for the same ECDSA signature. Mobile chips output variable-length DER; JWS/ES256 expects fixed 64-byte raw r||s."],
+    ["R8 / ProGuard", "Android build tool that strips unused code (our DEX shrank 93%: 19.2 → 1.34 MiB) and requires keep-rules for JNI/crypto libraries."],
+    ["16KB Page Size", "Modern Android 15/16 memory alignment requirement for native .so libraries (like libsqlcipher.so). Verified via zipalign -c -P 16 4."],
+  ];
+
+  const grid = document.getElementById("glossaryGrid");
+  const search = document.getElementById("glossarySearch");
+  function renderGlossary(q = "") {
+    const query = q.trim().toLowerCase();
+    grid.innerHTML = glossary
+      .filter(([t, d]) => !query || t.toLowerCase().includes(query) || d.toLowerCase().includes(query))
+      .map(([t, d]) => `<div class="card term-card" style="margin:0;"><h4>${t}</h4><p>${d}</p></div>`)
+      .join("");
+  }
+  search.addEventListener("input", () => renderGlossary(search.value));
+  renderGlossary();
+
+  // Highlight active TOC link on scroll
+  const links = Array.from(document.querySelectorAll("#toc a"));
+  const sections = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  window.addEventListener("scroll", () => {
+    const pos = window.scrollY + 120;
+    let activeId = sections[0]?.id;
+    for (const s of sections) if (s.offsetTop <= pos) activeId = s.id;
+    links.forEach(a => a.classList.toggle("active", a.getAttribute("href") === `#${activeId}`));
+  }, { passive: true });
+</script>
+</body>
+</html>

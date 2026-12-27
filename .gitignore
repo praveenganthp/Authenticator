@@ -15,6 +15,7 @@ temp/
 # Secrets & local env (never commit!)
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 *.p8
@@ -41,7 +42,8 @@ DerivedData/
 *.dSYM.zip
 *.dSYM
 
-# Backend build outputs (future phases)
+# Backend build outputs & local blob data
 node_modules/
 dist/
 coverage/
+backend/data/
